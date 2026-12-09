@@ -1,1 +1,145 @@
-*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172638;font:15px system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1080px;margin:26px auto;padding:0 18px}header,.section-title,.service{display:flex;align-items:center;justify-content:space-between;gap:16px}header{padding:12px 2px 20px}h1{margin:0;font-size:28px}h2{font-size:18px;margin:0 0 16px}.section-title h2{margin:0}.section-title span,header p,.hint,footer{color:#607184}section{background:#fff;border:1px solid #dce3eb;border-radius:12px;padding:22px;margin:16px 0}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}.form-grid label{display:block;font-weight:600}.form-grid input:not([type=checkbox]){display:block;width:100%;padding:10px 12px;border:1px solid #b9c5d1;border-radius:7px;margin-top:6px;font:inherit}.wide{grid-column:1/-1}.consent{display:flex!important;align-items:center;gap:8px;font-weight:400!important}.consent input{width:16px;height:16px}.hint{font-size:13px;margin:12px 0}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid #e5eaf0;padding:10px 8px;overflow-wrap:anywhere}button{padding:9px 15px;border:0;border-radius:7px;background:#205da5;color:#fff;cursor:pointer;margin:5px 8px 5px 0;font:inherit}button.secondary{background:#e9eef4;color:#24384c}button:disabled{opacity:.5;cursor:wait}.service{align-items:center}.service p{margin-bottom:0;color:#607184}#message{position:sticky;bottom:8px;background:#fff;padding:12px;border:1px solid #dce3eb;border-radius:8px;min-height:42px}footer{font-size:12px;padding:12px 2px}@media(max-width:680px){header,.service{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}section{padding:16px}}
+*{
+  box-sizing:border-box;
+}
+body{
+  margin:0;
+  background:#f3f5f8;
+  color:#172638;
+  font:15px system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+main{
+  max-width:1080px;
+  margin:26px auto;
+  padding:0 18px;
+}
+header,.section-title,.service{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+header{
+  padding:12px 2px 20px;
+}
+h1{
+  margin:0;
+  font-size:28px;
+}
+h2{
+  font-size:18px;
+  margin:0 0 16px;
+}
+.section-title h2{
+  margin:0;
+}
+.section-title span,header p,.hint,footer{
+  color:#607184;
+}
+section{
+  background:#fff;
+  border:1px solid #dce3eb;
+  border-radius:12px;
+  padding:22px;
+  margin:16px 0;
+}
+.form-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px 18px;
+}
+.form-grid label{
+  display:block;
+  font-weight:600;
+}
+.form-grid input:not([type=checkbox]){
+  display:block;
+  width:100%;
+  padding:10px 12px;
+  border:1px solid #b9c5d1;
+  border-radius:7px;
+  margin-top:6px;
+  font:inherit;
+}
+.wide{
+  grid-column:1/-1;
+}
+.consent{
+  display:flex!important;
+  align-items:center;
+  gap:8px;
+  font-weight:400!important;
+}
+.consent input{
+  width:16px;
+  height:16px;
+}
+.hint{
+  font-size:13px;
+  margin:12px 0;
+}
+.table-wrap{
+  overflow-x:auto;
+}
+table{
+  width:100%;
+  border-collapse:collapse;
+}
+td,th{
+  text-align:left;
+  border-bottom:1px solid #e5eaf0;
+  padding:10px 8px;
+  overflow-wrap:anywhere;
+}
+button{
+  padding:9px 15px;
+  border:0;
+  border-radius:7px;
+  background:#205da5;
+  color:#fff;
+  cursor:pointer;
+  margin:5px 8px 5px 0;
+  font:inherit;
+}
+button.secondary{
+  background:#e9eef4;
+  color:#24384c;
+}
+button:disabled{
+  opacity:.5;
+  cursor:wait;
+}
+.service{
+  align-items:center;
+}
+.service p{
+  margin-bottom:0;
+  color:#607184;
+}
+#message{
+  position:sticky;
+  bottom:8px;
+  background:#fff;
+  padding:12px;
+  border:1px solid #dce3eb;
+  border-radius:8px;
+  min-height:42px;
+}
+footer{
+  font-size:12px;
+  padding:12px 2px;
+}
+@media(max-width:680px){
+  header,.service{
+    align-items:flex-start;
+    flex-direction:column;
+  }
+  .form-grid{
+    grid-template-columns:1fr;
+  }
+  .wide{
+    grid-column:auto;
+  }
+  section{
+    padding:16px;
+  }
+}

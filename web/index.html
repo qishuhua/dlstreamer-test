@@ -1,30 +1,74 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>人员识别告警管理</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
-<body><main>
-<header><div><h1>人员识别告警管理</h1><p>Intel DL Streamer · OpenVINO · 单路 RTSP</p></div><strong id="status">读取状态中</strong></header>
-<section><div class="section-title"><h2>摄像机配置</h2><span id="cameraStatus">读取配置中</span></div>
-<form id="cameraForm" class="form-grid">
-<label>摄像机名称<input name="name" required maxlength="100" placeholder="默认摄像机"></label>
-<label class="wide">RTSP 地址<input name="rtsp" type="password" required autocomplete="off" placeholder="rtsp://user:password@192.168.1.10:554/Streaming/Channels/101"></label>
-<div><button>保存摄像机配置</button></div></form>
-<p class="hint">当前只管理一路 RTSP。地址可能包含摄像机账号密码，保存后不会在页面回显。</p></section>
-<section><div class="section-title"><h2>人员特征库</h2><span>同一人员支持多张照片</span></div>
-<form id="enrollForm" class="form-grid">
-<label>人员编号<input name="id" required maxlength="64" placeholder="person_001"></label>
-<label>姓名<input name="name" required maxlength="100" placeholder="张三"></label>
-<label class="wide">人脸照片（清晰正脸，JPEG / PNG，不超过 8MB）<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
-<label class="consent wide"><input name="consent" type="checkbox" required>我已获得该人员的人脸数据采集和处理授权</label>
-<div><button>登记人脸特征</button></div></form>
-<p class="hint">系统提取 256 维特征向量；原始照片只临时用于登记，不保存到特征库。</p>
-<div class="table-wrap"><table><thead><tr><th>人员编号</th><th>姓名</th><th>特征模板数</th><th>操作</th></tr></thead><tbody id="people"></tbody></table></div></section>
-<section><h2>飞书机器人</h2><form id="feishuForm" class="form-grid">
-<label class="wide">自定义机器人 Webhook<input name="webhook" type="password" autocomplete="off" placeholder="留空表示保持已保存配置"></label>
-<label>签名密钥（可选）<input name="secret" type="password" autocomplete="new-password"></label>
-<label class="consent"><input name="clear_secret" type="checkbox">清除已有签名密钥</label>
-<div><button>保存飞书配置</button><button type="button" class="secondary" id="testWebhook">发送测试消息</button></div>
-</form><p class="hint" id="webhookHint">读取配置中</p></section>
-<section class="service"><div><h2>推理服务</h2><p>单路 RTSP 解码、人脸检测、关键点对齐、特征提取和身份匹配。识别到已登记人员后发送飞书文字告警。</p></div>
-<div><button id="start">启动推理</button><button id="stop" class="secondary">停止推理</button></div></section>
-<p id="message" role="status" aria-live="polite"></p><footer>请仅登记已获得授权的人员照片。相似度阈值需要使用实际验证集校准；当前版本不包含活体检测。</footer>
-</main></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>人员识别告警管理</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>人员识别告警管理</h1>
+      <p>Intel DL Streamer · OpenVINO · 单路 RTSP</p>
+    </div>
+    <strong id="status">读取状态中</strong>
+  </header>
+  <section>
+    <div class="section-title">
+      <h2>摄像机配置</h2>
+      <span id="cameraStatus">读取配置中</span>
+    </div>
+    <form id="cameraForm" class="form-grid">
+      <label>摄像机名称<input name="name" required maxlength="100" placeholder="默认摄像机"></label>
+      <label class="wide">RTSP 地址<input name="rtsp" type="password" required autocomplete="off" placeholder="rtsp://user:password@192.168.1.10:554/Streaming/Channels/101"></label>
+      <div><button>保存摄像机配置</button></div>
+    </form>
+    <p class="hint">当前只管理一路 RTSP。地址可能包含摄像机账号密码，保存后不会在页面回显。</p>
+  </section>
+  <section>
+    <div class="section-title">
+      <h2>人员特征库</h2>
+      <span>同一人员支持多张照片</span>
+    </div>
+    <form id="enrollForm" class="form-grid">
+      <label>人员编号<input name="id" required maxlength="64" placeholder="person_001"></label>
+      <label>姓名<input name="name" required maxlength="100" placeholder="张三"></label>
+      <label class="wide">人脸照片（清晰正脸，JPEG / PNG，不超过 8MB）<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
+      <label class="consent wide"><input name="consent" type="checkbox" required>我已获得该人员的人脸数据采集和处理授权</label>
+      <div><button>登记人脸特征</button></div>
+    </form>
+    <p class="hint">系统提取 256 维特征向量；原始照片只临时用于登记，不保存到特征库。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>人员编号</th><th>姓名</th><th>特征模板数</th><th>操作</th></tr>
+        </thead>
+        <tbody id="people"></tbody>
+      </table>
+    </div>
+  </section>
+  <section>
+    <h2>飞书机器人</h2>
+    <form id="feishuForm" class="form-grid">
+      <label class="wide">自定义机器人 Webhook<input name="webhook" type="password" autocomplete="off" placeholder="留空表示保持已保存配置"></label>
+      <label>签名密钥（可选）<input name="secret" type="password" autocomplete="new-password"></label>
+      <label class="consent"><input name="clear_secret" type="checkbox">清除已有签名密钥</label>
+      <div><button>保存飞书配置</button><button type="button" class="secondary" id="testWebhook">发送测试消息</button></div>
+    </form>
+    <p class="hint" id="webhookHint">读取配置中</p>
+  </section>
+  <section class="service">
+    <div>
+      <h2>推理服务</h2>
+      <p>单路 RTSP 解码、人脸检测、关键点对齐、特征提取和身份匹配。识别到已登记人员后发送飞书文字告警。</p>
+    </div>
+    <div><button id="start">启动推理</button><button id="stop" class="secondary">停止推理</button></div>
+  </section>
+  <p id="message" role="status" aria-live="polite"></p>
+  <footer>请仅登记已获得授权的人员照片。相似度阈值需要使用实际验证集校准；当前版本不包含活体检测。</footer>
+</main>
+</body>
+</html>
