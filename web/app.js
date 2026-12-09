@@ -27,7 +27,6 @@ async function refresh(){
   tr.append(td);return tr;
  });
  $("people").replaceChildren(...peopleRows);
- $("cameraForm").elements.id.disabled=s.cameras.length>=s.camera_limit;
 }
 async function action(fn){
  if(busy)return;busy=true;document.querySelectorAll("button").forEach(b=>b.disabled=true);message("处理中…");

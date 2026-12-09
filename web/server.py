@@ -194,7 +194,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path=="/api/remove":
                     cli("--remove",str(data["id"])); restart_all()
                 elif self.path=="/api/camera":
-                    upsert_camera(str(data.get("id","")).strip(),str(data.get("name","")).strip(),str(data.get("rtsp","")).strip())
+                    camera_id=str(data.get("id","")).strip()
+                    upsert_camera(camera_id,str(data.get("name","")).strip(),str(data.get("rtsp","")).strip())
+                    stop_worker(camera_id)
                     if WANT_RUNNING: sync_workers()
                 elif self.path=="/api/camera/toggle":
                     camera_id=str(data.get("id","")).strip(); enabled=data.get("enabled") is True
