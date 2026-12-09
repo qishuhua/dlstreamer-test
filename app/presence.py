@@ -30,6 +30,7 @@ class PresenceTracker:
         self.cooldown_seconds = max(0.0, cooldown_seconds)
         self._present_streak = 0
         self._active = False
+        self._episode_alerted = False
         self._absent_since: float | None = None
         self._last_alert_at: float | None = None
 
@@ -47,16 +48,21 @@ class PresenceTracker:
         if detections:
             self._present_streak += 1
             self._absent_since = None
-            if self._active or self._present_streak < self.confirm_frames:
-                return None
+            if not self._active and self._present_streak >= self.confirm_frames:
+                self._active = True
+                self._episode_alerted = False
 
-            self._active = True
+            if not self._active or self._episode_alerted:
+                return None
             if (
                 self._last_alert_at is not None
                 and now - self._last_alert_at < self.cooldown_seconds
             ):
+                # Keep this episode pending. If the face remains present after
+                # the cooldown expires, the next frame will trigger the alert.
                 return None
 
+            self._episode_alerted = True
             self._last_alert_at = now
             max_confidence = max(float(item["confidence"]) for item in detections)
             return PresenceEvent(
@@ -72,5 +78,6 @@ class PresenceTracker:
                 self._absent_since = now
             elif now - self._absent_since >= self.rearm_absence_seconds:
                 self._active = False
+                self._episode_alerted = False
                 self._absent_since = None
         return None

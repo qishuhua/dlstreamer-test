@@ -27,7 +27,7 @@ out = Path("/opt/app/models")
 for name, expected in files.items():
     target = out / name
     urllib.request.urlretrieve(f"{base}/{name}", target)
-    actual = hashlib.sha256(target.read_bytes()).hexdigest()
+    actual = hashlib.sha384(target.read_bytes()).hexdigest()
     if actual != expected:
         raise SystemExit(f"SHA256 mismatch for {name}: {actual}")
     print(f"Downloaded and verified {name}")
