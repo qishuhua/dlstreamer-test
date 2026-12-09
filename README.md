@@ -14,7 +14,7 @@ git clone https://github.com/qishuhua/dlstreamer-test.git
 cd dlstreamer-test
 cp .env.example .env
 ```
-编辑 .env，至少设置随机且唯一的 ADMIN_PASSWORD（不少于 12 位）：
+编辑 .env，设置 ADMIN_USER 和 ADMIN_PASSWORD（密码为非空值即可，公网部署请使用强密码）：
 ```bash
 docker compose up -d --build
 docker compose logs -f face-alert
