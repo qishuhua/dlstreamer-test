@@ -4,11 +4,13 @@
 # when upgrading the DL Streamer runtime.
 ARG DLSTREAMER_IMAGE=intel/dlstreamer:2026.2.0-ubuntu24
 FROM ubuntu:24.04 AS builder
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libsqlite3-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libsqlite3-dev python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY CMakeLists.txt .
 COPY src/ src/
 COPY tests/core_test.cpp tests/core_test.cpp
+COPY web/ web/
+RUN python3 -m unittest discover -s web -p "test_server.py" && python3 -m py_compile web/server.py web/test_server.py
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
 
 FROM ${DLSTREAMER_IMAGE}

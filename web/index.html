@@ -1,1 +1,32 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>人脸识别管理</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body><main><header><h1>人脸识别管理</h1><p>单摄像机 · DL Streamer / OpenVINO</p><span id="status">读取状态中</span></header><section><h2>人员管理</h2><form id="enroll"><label>人员编号<input name="id" required maxlength="64" placeholder="p001"></label><label>姓名<input name="name" required maxlength="100"></label><label>人脸照片（JPEG / PNG）<input name="photo" type="file" accept="image/jpeg,image/png" required></label><label class="check"><input name="consent" type="checkbox" required>已获得照片与人脸特征处理授权</label><button>登记人脸</button></form><p>同一编号可登记多张照片；原照片不保存在服务中。</p><table><thead><tr><th>人员编号</th><th>姓名</th><th>特征数量</th><th>操作</th></tr></thead><tbody id="people"></tbody></table></section><section><h2>摄像机配置</h2><form id="camera"><label>摄像机名称<input name="name" required></label><label>RTSP 地址<input name="rtsp" type="password" placeholder="rtsp://user:password@host:554/..." autocomplete="off"></label><p id="cameraHint"></p><button>保存摄像机</button></form></section><section><h2>飞书机器人</h2><form id="feishu"><label>Webhook<input name="webhook" type="password" autocomplete="off"></label><label>签名密钥（可选）<input name="secret" type="password" autocomplete="off"></label><label class="check"><input name="clear_secret" type="checkbox">清除已有签名密钥</label><p id="feishuHint"></p><button>保存配置</button><button type="button" id="test">发送测试消息</button></form></section><section><h2>识别服务</h2><p>识别到已登记人员后发送文字告警；陌生人不告警。</p><button id="start">启动</button><button id="stop">停止</button></section><p role="status" id="message"></p></main></body></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人员识别告警管理</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main>
+<header><div><h1>人员识别告警管理</h1><p>DL Streamer · OpenVINO · 最多 9 路 RTSP</p></div><strong id="status">读取状态中</strong></header>
+<section><div class="section-title"><h2>人员库</h2><span>同一人员可登记多张照片</span></div>
+<form id="enrollForm" class="form-grid">
+<label>人员编号<input name="id" required maxlength="64" placeholder="person_001"></label>
+<label>姓名<input name="name" required maxlength="100" placeholder="张三"></label>
+<label class="wide">人脸照片（清晰正脸，JPEG/PNG，不超过 8MB）<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
+<label class="consent wide"><input name="consent" type="checkbox" required>我已获得该人员的人脸数据采集和处理授权</label>
+<div><button>登记人脸特征</button></div></form>
+<p class="hint">注册时提取特征向量；原始照片仅临时用于注册，不保存到人员库。</p>
+<div class="table-wrap"><table><thead><tr><th>人员编号</th><th>姓名</th><th>特征模板数</th><th>操作</th></tr></thead><tbody id="people"></tbody></table></div></section>
+<section><div class="section-title"><h2>摄像机管理</h2><span id="cameraCount">0/9 路已配置</span></div>
+<form id="cameraForm" class="form-grid">
+<label>摄像机编号<input name="id" required maxlength="32" placeholder="cam_01"></label>
+<label>摄像机名称<input name="name" required maxlength="100" placeholder="一号门"></label>
+<label class="wide">RTSP 地址<input name="rtsp" type="password" required autocomplete="off" placeholder="rtsp://user:password@192.168.1.10:554/Streaming/Channels/101"></label>
+<div><button>添加 / 更新摄像机</button></div></form>
+<p class="hint">最多 9 路。RTSP 地址包含账号密码，管理页面不会回显地址。</p>
+<div class="table-wrap"><table><thead><tr><th>编号</th><th>名称</th><th>状态</th><th>操作</th></tr></thead><tbody id="cameras"></tbody></table></div></section>
+<section><h2>飞书机器人</h2><form id="feishuForm" class="form-grid">
+<label class="wide">自定义机器人 Webhook<input name="webhook" type="password" autocomplete="off" placeholder="留空表示保持已保存配置"></label>
+<label>签名密钥（可选）<input name="secret" type="password" autocomplete="new-password"></label>
+<label class="consent"><input name="clear_secret" type="checkbox">清除已有签名密钥</label>
+<div><button>保存飞书配置</button><button type="button" class="secondary" id="testWebhook">发送测试消息</button></div>
+</form><p class="hint" id="webhookHint">读取配置中</p></section>
+<section class="service"><div><h2>识别服务</h2><p>所有启用摄像机并行识别。匹配到人员库身份才发送文字告警，陌生人不告警。</p></div>
+<div><button id="start">启动全部启用摄像机</button><button id="stop" class="secondary">停止全部摄像机</button></div></section>
+<p id="message" role="status" aria-live="polite"></p><footer>仅登记已获授权的人员照片。相似度阈值需使用实际验证集校准。</footer>
+</main></body></html>

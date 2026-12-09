@@ -35,7 +35,7 @@ static unsigned integer(const char* k,const char* fallback,unsigned low,unsigned
 static double seconds() {return std::chrono::duration<double>(Clock::now().time_since_epoch()).count();}
 struct Config {
     std::string source=env("SOURCE_TYPE","rtsp"), uri=env("RTSP_URL"), camera=env("CAMERA_DEVICE","/dev/video0"),
-        name=env("CAMERA_NAME","camera"), device=env("INFERENCE_DEVICE","CPU"),
+        camera_id=env("CAMERA_ID","camera-unknown"), name=env("CAMERA_NAME","camera"), device=env("INFERENCE_DEVICE","CPU"),
         backend=env("PREPROCESS_BACKEND","auto"), decode=env("DECODE_BACKEND","auto"), codec=env("RTSP_CODEC","h264"),
         model=env("FACE_MODEL_PATH","/opt/app/models/face-detection-retail-0004.xml"),
         proc=env("FACE_MODEL_PROC_PATH","/opt/app/models/face-detection-retail-0004.json");
@@ -166,8 +166,8 @@ static bool run_pipeline(const Config& c,std::map<std::string,face::Presence>& s
                         auto it=states.try_emplace(id,c.confirm,c.absence,c.cooldown).first;
                         if(auto event=it->second.update(matched[id],last)) {
                         auto now=std::time(nullptr); std::ostringstream msg;
-                        msg<<"已登记人员出现告警\n人员ID："<<id<<"\n人员姓名："<<person.second.name<<"\n监控点："<<c.name<<"\n时间(UTC)："<<std::put_time(std::gmtime(&now),"%FT%TZ")
-                           <<"\n匹配数量："<<event->count<<"\n余弦相似度："<<std::fixed<<std::setprecision(1)<<event->confidence*100<<"%";
+                        msg<<"已登记人员出现告警\n人员ID："<<id<<"\n人员姓名："<<person.second.name<<"\n摄像机编号："<<c.camera_id<<"\n监控点："<<c.name<<"\n时间(UTC)："<<std::put_time(std::gmtime(&now),"%FT%TZ")
+                           <<"\n匹配数量："<<event->count<<"\n余弦相似度："<<std::fixed<<std::setprecision(1)<<event->confidence;
                         std::cout<<msg.str()<<std::endl; if(!smoke) notifier.submit(msg.str());
                         }
                     }
