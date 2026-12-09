@@ -10,9 +10,21 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build C++ application and run core tests
+      - name: Build C++ and run unit tests
         run: docker build --pull -t dlstreamer-face-alert:ci .
       - name: Native pipeline smoke test
         run: docker run --rm dlstreamer-face-alert:ci --smoke-test
+      - name: Web management smoke test
+        run: |
+          docker run -d --name face-test -e ADMIN_PASSWORD=ci-test-password -p 127.0.0.1:18080:8080 dlstreamer-face-alert:ci
+          trap 'docker logs face-test; docker rm -f face-test' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS -u admin:ci-test-password http://127.0.0.1:18080/api/state > /tmp/state.json; then break; fi
+            sleep 1
+          done
+          python3 -c 'import json; s=json.load(open("/tmp/state.json")); assert s["people"]==[] and not s["running"]'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/state)" = 401
+          curl -fsS -u admin:ci-test-password -H 'Content-Type: application/json' -H 'X-Requested-With: FaceAlert' -d '{"name":"CI camera","rtsp":"rtsp://127.0.0.1/test"}' http://127.0.0.1:18080/api/camera
+          curl -fsS -u admin:ci-test-password http://127.0.0.1:18080/api/state | python3 -c 'import sys,json; assert json.load(sys.stdin)["rtsp_configured"]'
       - name: Check Compose configuration
-        run: docker compose -f compose.yaml -f compose.webcam.yaml config -q && docker compose -f compose.yaml -f compose.intel-gpu.yaml config -q
+        run: docker compose config -q && docker compose -f compose.yaml -f compose.intel-gpu.yaml config -q

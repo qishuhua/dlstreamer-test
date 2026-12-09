@@ -1,4 +1,7 @@
 #include "core.hpp"
+#include "gallery.hpp"
+#include <filesystem>
+#include <sys/stat.h>
 #include "notifier.hpp"
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
@@ -42,15 +45,20 @@ struct Config {
     unsigned confirm=integer("FACE_CONFIRM_FRAMES","2",1,1000), latency=integer("RTSP_LATENCY_MS","200",0,10000),
         interval=integer("INFERENCE_INTERVAL","1",0,100);
     bool track=env("ENABLE_TRACKING","1")=="1";
+    std::string gallery=env("GALLERY_DB","/data/gallery.db"),
+        recognition_device=env("RECOGNITION_DEVICE","CPU");
+    double similarity=number("MATCH_THRESHOLD","0.65",0,1), margin=number("MATCH_MARGIN","0.05",0,1);
+    std::string image;
     void validate(bool smoke) const {
-        if(!smoke&&source!="rtsp"&&source!="webcam") throw std::runtime_error("SOURCE_TYPE must be rtsp or webcam");
+        if(!smoke&&source!="rtsp"&&source!="webcam"&&source!="image") throw std::runtime_error("SOURCE_TYPE must be rtsp or webcam");
         if(!smoke&&source=="rtsp"&&uri.rfind("rtsp://",0)!=0&&uri.rfind("rtsps://",0)!=0) throw std::runtime_error("RTSP_URL required");
         if(device!="CPU"&&device!="GPU"&&device!="NPU"&&device!="AUTO"&&device.rfind("GPU.",0)!=0) throw std::runtime_error("invalid INFERENCE_DEVICE");
         if(backend!="auto"&&backend!="ie"&&backend!="opencv"&&backend!="va"&&backend!="va-surface-sharing") throw std::runtime_error("invalid PREPROCESS_BACKEND");
         if(decode!="auto"&&decode!="va") throw std::runtime_error("invalid DECODE_BACKEND");
         if(codec!="h264"&&codec!="h265") throw std::runtime_error("invalid RTSP_CODEC");
         if(backend=="va-surface-sharing"&&(source!="rtsp"||decode!="va"||device.rfind("GPU",0)!=0)) throw std::runtime_error("surface sharing requires RTSP + VA decoder + GPU");
-        if(interval>1&&!track) throw std::runtime_error("inference interval >1 requires tracking");
+        if(interval>1) throw std::runtime_error("identity mode requires INFERENCE_INTERVAL=1");
+        if(recognition_device!="CPU"&&recognition_device!="GPU"&&recognition_device.rfind("GPU.",0)!=0) throw std::runtime_error("RECOGNITION_DEVICE must be CPU or Intel GPU");
         if(maximum<initial) throw std::runtime_error("reconnect maximum must be >= initial");
     }
 };
@@ -69,6 +77,7 @@ static void source_setup(GstElement*,GstElement* src,gpointer data) {
 static Element make_pipeline(const Config& c,bool smoke) {
     std::string description;
     if(smoke) description="videotestsrc num-buffers=8 ! videoconvert ! video/x-raw,format=BGR";
+    else if(c.source=="image") description="uridecodebin name=input ! videoconvert ! video/x-raw,format=BGR";
     else if(c.source=="webcam") description="v4l2src name=input do-timestamp=true ! decodebin ! videoconvert ! video/x-raw,format=BGR";
     else if(c.decode=="va") description="rtspsrc name=input protocols=tcp ! rtp"+c.codec+"depay ! "+c.codec+"parse ! va"+c.codec+"dec"+
         (c.backend=="va-surface-sharing"||c.backend=="va" ? " ! video/x-raw(memory:VAMemory),format=NV12" : " ! videoconvert ! video/x-raw,format=BGR");
@@ -76,8 +85,12 @@ static Element make_pipeline(const Config& c,bool smoke) {
     description+=" ! queue max-size-buffers=2 max-size-bytes=0 max-size-time=0";
     if(!smoke) description+=" leaky=downstream";
     description+=" ! gvadetect name=detector ! queue";
-    if(c.track) description+=" ! gvatrack tracking-type=short-term-imageless";
-    description+=" ! gvametaconvert format=json add-empty-results=true ! appsink name=output sync=false max-buffers=4 drop=false";
+    // Affine alignment uses BGR system memory; no end-to-end zero-copy claim.
+    if(!smoke&&c.source=="rtsp"&&c.decode=="va"&&(c.backend=="va"||c.backend=="va-surface-sharing"))
+        description+=" ! vapostproc ! video/x-raw,format=NV12 ! videoconvert ! video/x-raw,format=BGR";
+    if(c.track&&c.source!="image") description+=" ! gvatrack tracking-type=short-term-imageless";
+    description+=" ! gvaclassify name=landmarks ! queue ! gvaclassify name=embedding ! queue";
+    description+=" ! gvametaconvert format=json add-empty-results=true add-tensor-data=true ! appsink name=output sync=false max-buffers=4 drop=false";
     GError* err=nullptr;
     Element pipeline(gst_parse_launch(description.c_str(),&err));
     if(err) {g_error_free(err);throw std::runtime_error("pipeline parse failed; check installed GStreamer plugins");}
@@ -85,6 +98,13 @@ static Element make_pipeline(const Config& c,bool smoke) {
     if(!smoke) {
         auto input=named(pipeline.get(),"input");
         if(c.source=="webcam") g_object_set(input.get(),"device",c.camera.c_str(),nullptr);
+        else if(c.source=="image") {
+            GError* uri_error=nullptr;
+            auto path=std::filesystem::absolute(c.image).string();
+            gchar* uri=g_filename_to_uri(path.c_str(),nullptr,&uri_error);
+            if(!uri) {if(uri_error)g_error_free(uri_error);throw std::runtime_error("invalid image path");}
+            g_object_set(input.get(),"uri",uri,nullptr);g_free(uri);
+        }
         else if(c.decode=="va") g_object_set(input.get(),"location",c.uri.c_str(),"latency",c.latency,nullptr);
         else {
             g_signal_connect(input.get(),"source-setup",G_CALLBACK(source_setup),const_cast<Config*>(&c));
@@ -93,8 +113,16 @@ static Element make_pipeline(const Config& c,bool smoke) {
     }
     auto detector=named(pipeline.get(),"detector");
     g_object_set(detector.get(),"model",c.model.c_str(),"model-proc",c.proc.c_str(),"device",c.device.c_str(),
-        "threshold",c.threshold,"inference-interval",std::max(1u,c.interval),nullptr);
+        "threshold",c.threshold,"batch-size",1u,"inference-interval",std::max(1u,c.interval),nullptr);
     if(c.backend!="auto") gst_util_set_object_arg(G_OBJECT(detector.get()),"pre-process-backend",c.backend.c_str());
+    auto landmark=named(pipeline.get(),"landmarks");
+    auto embedding=named(pipeline.get(),"embedding");
+    g_object_set(landmark.get(),"model","/opt/app/models/landmarks-regression-retail-0009.xml",
+        "model-proc","/opt/app/models/landmarks-regression-retail-0009.json","device",c.recognition_device.c_str(),
+        "object-class","face","batch-size",1u,"reclassify-interval",1u,nullptr);
+    g_object_set(embedding.get(),"model","/opt/app/models/face-reidentification-retail-0095.xml",
+        "model-proc","/opt/app/models/face-reidentification-retail-0095.json","device",c.recognition_device.c_str(),
+        "object-class","face","batch-size",1u,"reclassify-interval",1u,"pre-process-backend","opencv",nullptr);
     return pipeline;
 }
 // Public DL Streamer GstGVAJSONMeta ABI: GstMeta followed by gchar* message.
@@ -107,7 +135,7 @@ static const char* json_metadata(GstBuffer* buffer) {
     if(!meta||meta->info->size<sizeof(JsonMeta)) return nullptr;
     return reinterpret_cast<JsonMeta*>(meta)->message;
 }
-static bool run_pipeline(const Config& c,face::Presence& presence,Notifier& notifier,bool smoke) {
+static bool run_pipeline(const Config& c,std::map<std::string,face::Presence>& states,Notifier& notifier,bool smoke,const identity::Gallery& gallery,identity::Vector* enrolled=nullptr) {
     auto pipeline=make_pipeline(c,smoke);
     auto sink=named(pipeline.get(),"output");
     std::unique_ptr<GstBus,decltype(&gst_object_unref)> bus(gst_element_get_bus(pipeline.get()),gst_object_unref);
@@ -120,13 +148,28 @@ static bool run_pipeline(const Config& c,face::Presence& presence,Notifier& noti
             auto* raw=json_metadata(gst_sample_get_buffer(sample.get()));
             if(raw) {
                 try {
-                    auto detections=face::parse(face::Json::parse(raw),c.threshold);
+                    auto frame=identity::extract(face::Json::parse(raw),c.threshold);
                     ++frames; last=seconds();
-                    if(auto event=presence.update(detections,last)) {
+                    if(enrolled) {
+                        if(frame.faces!=1||frame.embeddings.size()!=1) {
+                            std::cerr<<"Enrollment requires exactly one detected face with a valid embedding\n";return false;
+                        }
+                        *enrolled=frame.embeddings.front();return true;
+                    }
+                    std::map<std::string,std::vector<face::Detection>> matched;
+                    for(const auto& v:frame.embeddings) {
+                        auto m=identity::match(gallery,v,c.similarity,c.margin);
+                        if(m) matched[m->id].push_back({m->score});
+                    }
+                    for(const auto& person:gallery) {
+                        const auto& id=person.first;
+                        auto it=states.try_emplace(id,c.confirm,c.absence,c.cooldown).first;
+                        if(auto event=it->second.update(matched[id],last)) {
                         auto now=std::time(nullptr); std::ostringstream msg;
-                        msg<<"人脸出现告警\n监控点："<<c.name<<"\n时间(UTC)："<<std::put_time(std::gmtime(&now),"%FT%TZ")
-                           <<"\n人脸数量："<<event->count<<"\n最高置信度："<<std::fixed<<std::setprecision(1)<<event->confidence*100<<"%";
+                        msg<<"已登记人员出现告警\n人员ID："<<id<<"\n人员姓名："<<person.second.name<<"\n监控点："<<c.name<<"\n时间(UTC)："<<std::put_time(std::gmtime(&now),"%FT%TZ")
+                           <<"\n匹配数量："<<event->count<<"\n余弦相似度："<<std::fixed<<std::setprecision(1)<<event->confidence*100<<"%";
                         std::cout<<msg.str()<<std::endl; if(!smoke) notifier.submit(msg.str());
+                        }
                     }
                 } catch(const std::exception&) {std::cerr<<"invalid inference metadata\n";}
             }
@@ -144,23 +187,49 @@ static bool run_pipeline(const Config& c,face::Presence& presence,Notifier& noti
         if(seconds()-last>c.timeout) {std::cerr<<"metadata watchdog timeout\n";return false;}
     }
     std::cout<<"pipeline ended; metadata frames="<<frames<<std::endl;
-    return smoke ? frames==8 : stopping!=0;
+    return enrolled ? false : (smoke ? frames==8 : stopping!=0);
 }
 int main(int argc,char** argv) {
     try {
         bool smoke=argc==2&&std::string(argv[1])=="--smoke-test";
-        Config c; if(smoke) {c.device="CPU";c.backend="auto";c.decode="auto";c.interval=1;}
+        ::umask(0077);
+        Config c;
+        const std::string command=argc>1?argv[1]:"";
+        if(command=="--list"||command=="--remove") {
+            identity::Database db(c.gallery);
+            if(command=="--remove") {if(argc!=3)throw std::runtime_error("usage: --remove PERSON_ID");db.remove(argv[2]);}
+            else {if(argc!=2)throw std::runtime_error("usage: --list");for(const auto& p:db.load())std::cout<<p.first<<"\t"<<p.second.name<<"\t"<<p.second.templates.size()<<'\n';}
+            return 0;
+        }
+        bool enroll=command=="--enroll";
+        if(!smoke&&!enroll&&argc!=1)throw std::runtime_error("usage: --enroll PERSON_ID NAME IMAGE | --list | --remove PERSON_ID | --smoke-test");
+        if(enroll) {
+            if(argc!=5)throw std::runtime_error("usage: --enroll PERSON_ID NAME IMAGE");
+            c.source="image";c.image=argv[4];c.track=false;c.device="CPU";c.recognition_device="CPU";c.backend="auto";c.decode="auto";c.interval=1;
+            if(!std::filesystem::is_regular_file(c.image))throw std::runtime_error("image file not found");
+        }
+        if(smoke) {c.device="CPU";c.recognition_device="CPU";c.backend="auto";c.decode="auto";c.interval=1;}
         c.validate(smoke);
         gst_init(nullptr,nullptr); std::signal(SIGINT,stop);std::signal(SIGTERM,stop);
-        Notifier notifier(smoke?"":env("FEISHU_WEBHOOK_URL"),env("FEISHU_WEBHOOK_SECRET"));
-        if(!smoke&&env("FEISHU_WEBHOOK_URL").empty()) std::cerr<<"Webhook unset; local alerts only\n";
-        face::Presence presence(c.confirm,c.absence,c.cooldown);
-        if(smoke) return run_pipeline(c,presence,notifier,true)?0:1;
+        Notifier notifier((smoke||enroll)?"":env("FEISHU_WEBHOOK_URL"),env("FEISHU_WEBHOOK_SECRET"));
+        if(!smoke&&!enroll&&env("FEISHU_WEBHOOK_URL").empty()) std::cerr<<"Webhook unset; local alerts only\n";
+        std::map<std::string,face::Presence> states;
+        identity::Gallery gallery;
+        if(smoke) return run_pipeline(c,states,notifier,true,gallery)?0:1;
+        identity::Database db(c.gallery);
+        if(enroll) {
+            identity::Vector feature{};
+            if(!run_pipeline(c,states,notifier,false,gallery,&feature))return 1;
+            db.add(argv[2],argv[3],feature);
+            std::cout<<"Enrolled "<<argv[2]<<std::endl;return 0;
+        }
+        gallery=db.load();
+        if(gallery.empty())std::cerr<<"Gallery empty; no recognition alerts\n";
         auto delay=c.initial;
         while(!stopping) {
             auto started=seconds();
-            run_pipeline(c,presence,notifier,false);
-            presence.disconnect();
+            run_pipeline(c,states,notifier,false,gallery);
+            for(auto& state:states)state.second.disconnect();
             if(stopping) break;
             if(seconds()-started>60) delay=c.initial;
             std::cerr<<"reconnecting in "<<delay<<" seconds\n";

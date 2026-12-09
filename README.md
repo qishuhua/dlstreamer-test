@@ -1,100 +1,63 @@
-# DL Streamer Face Presence Alert (C++17)
+# DL Streamer 单摄像机人脸识别告警
 
-单路 RTSP / Linux V4L2 摄像头的人脸出现检测与匿名短时目标追踪。**不进行身份识别、实名人脸库比对或跨摄像头身份关联。** 不保存或上传人脸照片。
+C++17 / GStreamer / Intel DL Streamer / OpenVINO 视频识别，Python 标准库管理服务与 HTML/CSS/JS 网页。支持已授权人员照片登记、单路 RTSP 接入、文字飞书告警。
 
-## 实现
-
-- C++17 原生 GStreamer API、appsink、DL Streamer JSON metadata；不映射视频像素给应用、不依赖 gst-launch 子进程。
-- OpenVINO FP16 face-detection-retail-0004；DL Streamer gvadetect 完成模型前后处理，gvatrack short-term-imageless 完成匿名轨迹关联。
-- libcurl 独立告警线程（有界队列、超时、重试、飞书签名）；无持久化告警队列，进程退出或队列满可能丢失未发送事件。
-- 连续检测确认、场景消失重新布防、冷却时间、断流重连、元数据超时检测。
-- 多阶段 Docker 构建，运行镜像不包含 C++ 编译工具。默认服务为 C++17，Python 旧版代码及单元测试已移除。
-
-## 快速开始
+## 部署
 
 ```bash
 git clone https://github.com/qishuhua/dlstreamer-test.git
 cd dlstreamer-test
 cp .env.example .env
-```
-
-编辑 .env（真实密钥不要提交）：
-
-```dotenv
-SOURCE_TYPE=rtsp
-RTSP_URL=rtsp://user:password@192.168.1.100:554/Streaming/Channels/101
-INFERENCE_DEVICE=CPU
-FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/your-webhook
-FEISHU_WEBHOOK_SECRET=
-```
-
-```bash
+# 编辑 .env，设置至少 12 位的唯一 ADMIN_PASSWORD
 docker compose up -d --build
 docker compose logs -f face-alert
 ```
 
-## 本机 USB 摄像头（Linux）
+本机浏览器打开 http://127.0.0.1:8080 ，使用 ADMIN_USER / ADMIN_PASSWORD 登录。
 
-设置 SOURCE_TYPE=webcam 和 CAMERA_DEVICE=/dev/video0。
-
+远程 Linux 宿主机建议使用 SSH 隧道访问：
 ```bash
-VIDEO_GID=$(stat -c '%g' /dev/video0) docker compose -f compose.yaml -f compose.webcam.yaml up -d --build
+ssh -L 8080:127.0.0.1:8080 user@server
 ```
+默认仅绑定宿主机回环地址。若需多人访问，应在可信内网部署 HTTPS 反向代理；不要直接暴露 HTTP Basic 管理端口到公网。数据库未进行应用层加密，生产部署应保护磁盘、备份及 Docker 权限。
 
-Windows/macOS Docker Desktop 推荐先将摄像头转发为 RTSP。
+## 网页操作
+
+1. 登记人员 ID、姓名、单张清晰人脸照片（JPEG/PNG，最多 8 MB）。同一 ID 可多次登记多张照片。
+2. 配置摄像机名称与 RTSP 地址。
+3. 配置飞书自定义机器人 Webhook 及可选签名密钥，发送测试消息。
+4. 启动识别服务。摄像机画面中识别到图库任意已登记人员后才发送文字告警，陌生人及无有效特征的画面不告警。
+5. 支持停止识别及删除人员全部模板。配置/图库修改会重启识别进程；重启后告警状态重新计时。
+
+## 推理
+
+- face-detection-retail-0004：检测框。
+- landmarks-regression-retail-0009：五点关键点。
+- face-reidentification-retail-0095：对齐后 256 维特征。
+- L2 归一化 + 余弦相似度 Top-1，按人员模板最大值计算；Top-1 与 Top-2 分差不足时拒绝。
+- 每人员独立连续帧确认及冷却，默认连续 2 帧、离开 3 秒重新布防、最短 30 秒间隔。
+- 飞书文本包含 ID、姓名、摄像机、UTC 时间及余弦分数；不上传照片、视频或特征。
+- SQLite 持久化图库和配置，原始照片仅在登记时临时落盘。删除人员后重新加载图库。图库使用需获得明确授权并设置保留期限。
+
+阈值 0.65、分差 0.05 是初始值，不是实际误识率保证；上线前使用授权验证集校准。无活体检测，不能用于高风险身份认证。不要依据单次模型结果作出重大决定。
 
 ## Intel GPU
-
-默认兼容路径使用系统内存 BGR，OpenVINO GPU 推理：
 
 ```bash
 RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) docker compose -f compose.yaml -f compose.intel-gpu.yaml up -d --build
 ```
 
-Intel VA 硬解 + GPU Surface Sharing（实验性，需要真实 Intel GPU、VA 驱动验证）：
-
-```dotenv
-SOURCE_TYPE=rtsp
-INFERENCE_DEVICE=GPU
-DECODE_BACKEND=va
-RTSP_CODEC=h264
-PREPROCESS_BACKEND=va-surface-sharing
-```
-
-H.265 设 RTSP_CODEC=h265。此模式使用 vah264dec/vah265dec、VAMemory NV12，绕开 CPU BGR 转换；具体零拷贝效果取决于驱动、硬件和协商结果。遇到协商问题可恢复 DECODE_BACKEND=auto、PREPROCESS_BACKEND=auto。前后处理不自定义 OpenCL kernel，优先使用 DL Streamer/OpenVINO 后端。NPU 覆盖文件仍可用，但需要相应驱动及模型兼容性实测。NVIDIA GPU 不等于 OpenVINO GPU。
-
-## 参数
-
-| 参数 | 默认 | 说明 |
-|---|---|---|
-| SOURCE_TYPE | rtsp | rtsp / webcam |
-| INFERENCE_DEVICE | CPU | CPU / GPU / NPU / AUTO |
-| DECODE_BACKEND | auto | auto / va（RTSP） |
-| PREPROCESS_BACKEND | auto | auto / ie / opencv / va / va-surface-sharing |
-| RTSP_CODEC | h264 | VA 硬解模式下 h264 / h265 |
-| RTSP_LATENCY_MS | 200 | RTSP jitter buffer |
-| ENABLE_TRACKING | 1 | 匿名短时追踪 |
-| INFERENCE_INTERVAL | 1 | 每 N 帧推理；0 兼容旧配置，N>1 需开启追踪 |
-| DETECTION_THRESHOLD | 0.60 | 检测置信度 |
-| FACE_CONFIRM_FRAMES | 2 | 连续有目标的元数据帧数 |
-| REARM_ABSENCE_SECONDS | 3 | 持续无人脸后重新布防 |
-| ALERT_COOLDOWN_SECONDS | 30 | 告警最短间隔 |
-| FRAME_TIMEOUT_SECONDS | 30 | 无有效元数据的重连阈值 |
-| RECONNECT_INITIAL_SECONDS | 3 | 初始重连延迟 |
-| RECONNECT_MAX_SECONDS | 30 | 最大重连延迟 |
-
-检测置信度表示模型认为某个区域是人脸的程度，不表示该人是谁。gvatrack 的临时轨迹不代表真实人员身份，应用层目前不消费 track ID。告警是监控点级事件，不是每个 track ID 的独立告警；同一画面持续有人脸时只发一次。跳帧时追踪元数据可能不携带置信度，建议先保持 INFERENCE_INTERVAL=1。飞书只发送监控点、UTC 时间、数量和置信度。断流不视为人脸消失。
+可在 .env 配置 RECOGNITION_DEVICE=GPU（Intel GPU）以及 DECODE_BACKEND=va、RTSP_CODEC=h264/h265、PREPROCESS_BACKEND=va-surface-sharing。当前五点仿射对齐使用 OpenCV 后端，因此不保证全链路 GPU 零拷贝。GPU/VA/NPU 路径必须实机验证。
 
 ## 测试
 
 ```bash
-docker build -t dlstreamer-face-alert:local .
-docker run --rm dlstreamer-face-alert:local --smoke-test
+docker build -t face-alert:test .
+docker run --rm face-alert:test --smoke-test
 ```
 
-构建中运行 C++ 单元测试；smoke test 使用 8 帧合成视频实际加载模型并读取 JSON metadata，不能替代真实人脸正样本、摄像头、GPU/NPU 或飞书联调。
+构建时执行 C++ 单元测试，CI 验证 Docker、合成视频管线、网页 API。合成视频测试不代表真实人脸登记和识别准确率已验证。
 
-## 参考
+## 数据与范围
 
-- https://docs.openedgeplatform.intel.com/2026.2/edge-ai-libraries/dlstreamer/dev_guide/performance_guide.html
-- https://docs.openvino.ai/2023.3/omz_models_model_face_detection_retail_0004.html
+单个服务只运行一路识别进程，不支持多摄像机。网页当前支持 RTSP，原有 C++ V4L2 路径保留，USB 摄像机网页接入后续扩展。Python 仅负责管理 HTTP、配置及子进程生命周期；不负责视频推理。Webhook 密钥、RTSP 账号密码、人员特征位于本地 Docker volume face-data。不要把真实照片或密钥提交到仓库。docker compose down -v 会删除数据库。

@@ -4,3 +4,8 @@
 build
 cmake-build-*
 logs
+faces
+data
+*.db
+*.db-*
+__pycache__
