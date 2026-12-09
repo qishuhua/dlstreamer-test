@@ -3,7 +3,17 @@
 # Pin the base image for reproducible deployments; override DLSTREAMER_IMAGE
 # when upgrading the DL Streamer runtime.
 ARG DLSTREAMER_IMAGE=intel/dlstreamer:2026.2.0-ubuntu24
+FROM ubuntu:24.04 AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libssl-dev nlohmann-json3-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY CMakeLists.txt .
+COPY src/ src/
+COPY tests/core_test.cpp tests/core_test.cpp
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+
 FROM ${DLSTREAMER_IMAGE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libcurl4t64 libssl3t64 && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONUNBUFFERED=1 \
     GST_DEBUG=1 \
@@ -29,11 +39,13 @@ for name, expected in files.items():
     urllib.request.urlretrieve(f"{base}/{name}", target)
     actual = hashlib.sha384(target.read_bytes()).hexdigest()
     if actual != expected:
-        raise SystemExit(f"SHA256 mismatch for {name}: {actual}")
+        raise SystemExit(f"SHA384 mismatch for {name}: {actual}")
     print(f"Downloaded and verified {name}")
 PY
 
-COPY app/ /opt/app/app/
+COPY --from=builder /src/build/face-alert /opt/app/face-alert
 COPY models/face-detection-retail-0004.json /opt/app/models/face-detection-retail-0004.json
 
-ENTRYPOINT ["python3", "-m", "app.main"]
+ENV HOME=/tmp
+USER 10001:10001
+ENTRYPOINT ["/opt/app/face-alert"]

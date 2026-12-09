@@ -1,35 +1,18 @@
 name: tests
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-
 jobs:
-  unit-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-
   docker-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - name: Build runtime image
+      - name: Build C++ application and run core tests
         run: docker build --pull -t dlstreamer-face-alert:ci .
-      - name: Smoke-test face model inference pipeline
-        run: |
-          docker run --rm --entrypoint gst-launch-1.0 dlstreamer-face-alert:ci \
-            -q videotestsrc num-buffers=2 ! videoconvert ! video/x-raw,format=BGR ! \
-            gvadetect model=/opt/app/models/face-detection-retail-0004.xml \
-              model-proc=/opt/app/models/face-detection-retail-0004.json device=CPU threshold=0.6 ! queue ! \
-            gvametaconvert format=json add-empty-results=true ! \
-            gvametapublish method=file file-format=json-lines file-path=stdout ! \
-            fakesink sync=false
+      - name: Native pipeline smoke test
+        run: docker run --rm dlstreamer-face-alert:ci --smoke-test
+      - name: Check Compose configuration
+        run: docker compose -f compose.yaml -f compose.webcam.yaml config -q && docker compose -f compose.yaml -f compose.intel-gpu.yaml config -q
