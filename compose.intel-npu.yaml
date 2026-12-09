@@ -1,0 +1,8 @@
+services:
+  face-alert:
+    devices:
+      - /dev/accel:/dev/accel
+    group_add:
+      - "${ACCEL_GID:-0}"
+    environment:
+      INFERENCE_DEVICE: NPU
