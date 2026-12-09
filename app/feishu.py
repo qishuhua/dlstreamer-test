@@ -17,6 +17,13 @@ from app.presence import PresenceEvent
 LOG = logging.getLogger(__name__)
 
 
+def generate_sign(timestamp: str, secret: str) -> str:
+    """Generate the Feishu custom-bot signature from timestamp and secret."""
+    string_to_sign = f"{timestamp}\n{secret}".encode("utf-8")
+    digest = hmac.new(string_to_sign, b"", hashlib.sha256).digest()
+    return base64.b64encode(digest).decode("utf-8")
+
+
 @dataclass(frozen=True)
 class FeishuConfig:
     webhook_url: str
@@ -94,14 +101,8 @@ class FeishuNotifier:
 
         if self.config.secret:
             timestamp = str(int(time.time()))
-            string_to_sign = f"{timestamp}\n{self.config.secret}".encode("utf-8")
-            digest = hmac.new(
-                self.config.secret.encode("utf-8"),
-                string_to_sign,
-                hashlib.sha256,
-            ).digest()
             payload["timestamp"] = timestamp
-            payload["sign"] = base64.b64encode(digest).decode("utf-8")
+            payload["sign"] = generate_sign(timestamp, self.config.secret)
 
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         request = urllib.request.Request(
