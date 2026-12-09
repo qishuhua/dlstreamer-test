@@ -1,0 +1,4 @@
+services:
+  face-alert:
+    devices:
+      - "${CAMERA_DEVICE:-/dev/video0}:${CAMERA_DEVICE:-/dev/video0}"

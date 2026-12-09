@@ -1,0 +1,32 @@
+services:
+  face-alert:
+    build:
+      context: .
+      args:
+        DLSTREAMER_IMAGE: ${DLSTREAMER_IMAGE:-intel/dlstreamer:2026.2.0-ubuntu24}
+    image: dlstreamer-face-alert:latest
+    container_name: dlstreamer-face-alert
+    restart: unless-stopped
+    init: true
+    environment:
+      SOURCE_TYPE: ${SOURCE_TYPE:-rtsp}
+      RTSP_URL: ${RTSP_URL:-}
+      CAMERA_DEVICE: ${CAMERA_DEVICE:-/dev/video0}
+      CAMERA_NAME: ${CAMERA_NAME:-入口摄像头}
+      INFERENCE_DEVICE: ${INFERENCE_DEVICE:-CPU}
+      DETECTION_THRESHOLD: ${DETECTION_THRESHOLD:-0.60}
+      INFERENCE_INTERVAL: ${INFERENCE_INTERVAL:-0}
+      FACE_CONFIRM_FRAMES: ${FACE_CONFIRM_FRAMES:-2}
+      REARM_ABSENCE_SECONDS: ${REARM_ABSENCE_SECONDS:-3}
+      ALERT_COOLDOWN_SECONDS: ${ALERT_COOLDOWN_SECONDS:-30}
+      RECONNECT_INITIAL_SECONDS: ${RECONNECT_INITIAL_SECONDS:-3}
+      RECONNECT_MAX_SECONDS: ${RECONNECT_MAX_SECONDS:-30}
+      FEISHU_WEBHOOK_URL: ${FEISHU_WEBHOOK_URL:-}
+      FEISHU_WEBHOOK_SECRET: ${FEISHU_WEBHOOK_SECRET:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

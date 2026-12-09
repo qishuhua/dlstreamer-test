@@ -1,0 +1,6 @@
+services:
+  face-alert:
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      INFERENCE_DEVICE: GPU
