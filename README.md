@@ -98,7 +98,7 @@ CAMERA_NAME=本机USB摄像头
 启动时额外加载摄像头设备映射：
 
 ```bash
-VIDEO_GID=$(stat -c '%g' /dev/video0) \\
+VIDEO_GID=$(stat -c '%g' /dev/video0) \
 docker compose -f compose.yaml -f compose.webcam.yaml up -d --build
 ```
 
@@ -114,11 +114,18 @@ INFERENCE_DEVICE=GPU
 ```
 
 ```bash
-RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) \\
+RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) \
 docker compose -f compose.yaml -f compose.intel-gpu.yaml up -d --build
 ```
 
-没有可用 Intel GPU/NPU 时使用默认 `CPU`。本项目的 DL Streamer/OpenVINO GPU 路径指 Intel GPU，不是 NVIDIA CUDA GPU。\n\nIntel NPU 可使用以下覆盖文件（宿主机需要已安装并配置 NPU 驱动）：\n\n```bash\nACCEL_GID=$(stat -c '%g' /dev/accel/accel0) \\\ndocker compose -f compose.yaml -f compose.intel-npu.yaml up -d --build\n```
+没有可用 Intel GPU/NPU 时使用默认 `CPU`。本项目的 DL Streamer/OpenVINO GPU 路径指 Intel GPU，不是 NVIDIA CUDA GPU。
+
+Intel NPU 可使用以下覆盖文件（宿主机需要已安装并配置 NPU 驱动）：
+
+```bash
+ACCEL_GID=$(stat -c '%g' /dev/accel/accel0) \
+docker compose -f compose.yaml -f compose.intel-npu.yaml up -d --build
+```
 
 ## 5. 主要参数
 
