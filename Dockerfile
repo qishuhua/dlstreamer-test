@@ -1,10 +1,17 @@
 # syntax=docker/dockerfile:1
 # Intel DL Streamer runtime includes GStreamer, gvadetect and OpenVINO.
-# Pin the base image for reproducible deployments; override DLSTREAMER_IMAGE
+# Pin the base image for reproducible deployments; bump the tag below
 # when upgrading the DL Streamer runtime.
-ARG DLSTREAMER_IMAGE=intel/dlstreamer:2026.2.0-ubuntu24
+# TUNA apt mirror base URL. Benchmarked from the target network: TUNA/Huawei/USTC
+# sustain large transfers while mirrors.aliyun.com throttles to 0.1MB/s and drops
+# connections. Plain http keeps the base image certificate-free; apt still verifies
+# packages via signed Release files. Override with --build-arg APT_MIRROR=<base-url>.
+ARG APT_MIRROR=http://mirrors.tuna.tsinghua.edu.cn
 FROM ubuntu:24.04 AS builder
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libsqlite3-dev python3 && rm -rf /var/lib/apt/lists/*
+# Re-declare to import the global ARG into this stage's RUN environment.
+ARG APT_MIRROR
+RUN sed -i "s|http://archive.ubuntu.com|${APT_MIRROR}|g; s|http://security.ubuntu.com|${APT_MIRROR}|g" /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libcurl4-openssl-dev libssl-dev nlohmann-json3-dev libsqlite3-dev python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY CMakeLists.txt .
 COPY src/ src/
@@ -13,9 +20,10 @@ COPY web/ web/
 RUN python3 -m unittest discover -s web -p "test_server.py" && python3 -m py_compile web/server.py web/test_server.py
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
 
-FROM ${DLSTREAMER_IMAGE}
+FROM intel/dlstreamer:2026.2.0-ubuntu24
+# libcurl4t64/libssl3t64/libsqlite3-0 are already present in the base image;
+# the ldd check after the binary copy fails the build if anything is missing.
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends libcurl4t64 libssl3t64 libsqlite3-0 && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONUNBUFFERED=1 \
     GST_DEBUG=1 \
@@ -50,6 +58,7 @@ for name, expected in files.items():
 PY
 
 COPY --from=builder /src/build/face-alert /opt/app/face-alert
+RUN test -z "$(ldd /opt/app/face-alert | grep 'not found')"
 COPY models/*.json /opt/app/models/
 COPY web/ /opt/app/web/
 RUN mkdir -p /data && chown 10001:10001 /data && chmod 700 /data

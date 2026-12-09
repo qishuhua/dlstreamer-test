@@ -40,10 +40,15 @@ docker compose logs -f face-alert
 - 当前不包含活体检测，无法抵御照片/屏幕重放，不应作为门禁或其他高风险身份认证的唯一依据。
 
 ## Intel GPU
+默认启用 Intel GPU 推理与 VAAPI 硬解码（INFERENCE_DEVICE/RECOGNITION_DEVICE=GPU、DECODE_BACKEND=va），/dev/dri 已在 compose.yaml 中直通，宿主机必须有 Intel 核显或独显：
 ```bash
-RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) docker compose -f compose.yaml -f compose.intel-gpu.yaml up -d --build
+RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) docker compose up -d --build
 ```
-可配置 INFERENCE_DEVICE=GPU、RECOGNITION_DEVICE=GPU、DECODE_BACKEND=va。五点仿射对齐当前使用 OpenCV 后端，不承诺全链路零拷贝。建议先使用 CPU 验证完整链路，再启用 Intel GPU。
+RENDER_GID 是宿主机渲染设备组的 ID，容器内运行账号需要加入才能访问 /dev/dri/renderD128。排查链路时可临时回退 CPU（软解码 + CPU 推理）：
+```bash
+INFERENCE_DEVICE=CPU RECOGNITION_DEVICE=CPU DECODE_BACKEND=auto RENDER_GID=$(stat -c '%g' /dev/dri/renderD128) docker compose up -d
+```
+五点仿射对齐当前使用 OpenCV 后端，不承诺全链路零拷贝。NPU 机器仍通过 compose.intel-npu.yaml 叠加启用。
 
 ## 验证
 ```bash

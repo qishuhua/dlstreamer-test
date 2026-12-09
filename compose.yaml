@@ -2,11 +2,13 @@ services:
   face-alert:
     build:
       context: .
-      args:
-        DLSTREAMER_IMAGE: ${DLSTREAMER_IMAGE:-intel/dlstreamer:2026.2.0-ubuntu24}
     image: dlstreamer-face-alert:latest
     restart: unless-stopped
     init: true
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-0}"
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     volumes:
@@ -14,14 +16,14 @@ services:
     environment:
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      INFERENCE_DEVICE: ${INFERENCE_DEVICE:-CPU}
-      RECOGNITION_DEVICE: ${RECOGNITION_DEVICE:-CPU}
+      INFERENCE_DEVICE: ${INFERENCE_DEVICE:-GPU}
+      RECOGNITION_DEVICE: ${RECOGNITION_DEVICE:-GPU}
       DETECTION_THRESHOLD: ${DETECTION_THRESHOLD:-0.60}
       MATCH_THRESHOLD: ${MATCH_THRESHOLD:-0.65}
       MATCH_MARGIN: ${MATCH_MARGIN:-0.05}
       INFERENCE_INTERVAL: 1
       PREPROCESS_BACKEND: ${PREPROCESS_BACKEND:-auto}
-      DECODE_BACKEND: ${DECODE_BACKEND:-auto}
+      DECODE_BACKEND: ${DECODE_BACKEND:-va}
       RTSP_CODEC: ${RTSP_CODEC:-h264}
       RTSP_LATENCY_MS: ${RTSP_LATENCY_MS:-200}
       FRAME_TIMEOUT_SECONDS: ${FRAME_TIMEOUT_SECONDS:-30}

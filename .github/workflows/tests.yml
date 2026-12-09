@@ -27,4 +27,4 @@ jobs:
           curl -fsS -u admin:ci-test-password -H 'Content-Type: application/json' -H 'X-Requested-With: FaceAlert' -d '{"name":"CI camera","rtsp":"rtsp://127.0.0.1/test"}' http://127.0.0.1:18080/api/camera
           curl -fsS -u admin:ci-test-password http://127.0.0.1:18080/api/state | python3 -c 'import sys,json; s=json.load(sys.stdin); assert s["rtsp_configured"] and s["camera_name"]=="CI camera"'
       - name: Check Compose configuration
-        run: docker compose config -q && docker compose -f compose.yaml -f compose.intel-gpu.yaml config -q
+        run: docker compose config -q
