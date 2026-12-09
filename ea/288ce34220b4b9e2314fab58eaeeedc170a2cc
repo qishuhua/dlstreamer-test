@@ -1,0 +1,29 @@
+.env.example
+  s_6ce87240363492::t_517eb5d50336a5 6-7,9
+.github/workflows/tests.yml
+  s_6ce87240363492::t_1e4bce0a27f25d 30
+.gitignore
+  s_6ce87240363492::t_7905703af13455 10
+Dockerfile
+  s_6ce87240363492::t_3e7bee28497ad4 3,5-9,11-14,23-25,61
+README.md
+  s_6ce87240363492::t_ea0bb98152855d 43,45,47-51
+compose.yaml
+  s_6ce87240363492::t_1e72eee1f7eb2a 8-11,19-20,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ea288ce34220b4b9e2314fab58eaeeedc170a2cc",
+  "prompts": {},
+  "sessions": {
+    "s_6ce87240363492": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1604e3a3-0ade-438f-8d5c-0856ca7d6682",
+        "model": "unknown"
+      },
+      "human_author": "henry.qi <henry.qi@jtexpress.com>"
+    }
+  }
+}
