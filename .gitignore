@@ -1,7 +1,4 @@
 .env
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
+build/
+cmake-build-*/
 logs/

@@ -8,7 +8,7 @@
 - OpenVINO FP16 face-detection-retail-0004；DL Streamer gvadetect 完成模型前后处理，gvatrack short-term-imageless 完成匿名轨迹关联。
 - libcurl 独立告警线程（有界队列、超时、重试、飞书签名）；无持久化告警队列，进程退出或队列满可能丢失未发送事件。
 - 连续检测确认、场景消失重新布防、冷却时间、断流重连、元数据超时检测。
-- 多阶段 Docker 构建，运行镜像不包含 C++ 编译工具。旧 Python 版本保留在 app/ 作为参考，不参与默认部署。
+- 多阶段 Docker 构建，运行镜像不包含 C++ 编译工具。默认服务为 C++17，Python 旧版代码及单元测试已移除。
 
 ## 快速开始
 
@@ -83,7 +83,7 @@ H.265 设 RTSP_CODEC=h265。此模式使用 vah264dec/vah265dec、VAMemory NV12�
 | RECONNECT_INITIAL_SECONDS | 3 | 初始重连延迟 |
 | RECONNECT_MAX_SECONDS | 30 | 最大重连延迟 |
 
-告警是监控点级事件，不是每个 track ID 的独立告警；同一画面持续有人脸时只发一次。跳帧时追踪元数据可能不携带置信度，建议先保持 INFERENCE_INTERVAL=1。飞书只发送监控点、UTC 时间、数量和置信度。断流不视为人脸消失。
+检测置信度表示模型认为某个区域是人脸的程度，不表示该人是谁。gvatrack 的临时轨迹不代表真实人员身份，应用层目前不消费 track ID。告警是监控点级事件，不是每个 track ID 的独立告警；同一画面持续有人脸时只发一次。跳帧时追踪元数据可能不携带置信度，建议先保持 INFERENCE_INTERVAL=1。飞书只发送监控点、UTC 时间、数量和置信度。断流不视为人脸消失。
 
 ## 测试
 

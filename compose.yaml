@@ -29,7 +29,6 @@ services:
       RECONNECT_MAX_SECONDS: ${RECONNECT_MAX_SECONDS:-30}
       FEISHU_WEBHOOK_URL: ${FEISHU_WEBHOOK_URL:-}
       FEISHU_WEBHOOK_SECRET: ${FEISHU_WEBHOOK_SECRET:-}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     stop_grace_period: 10s
     logging:
       driver: json-file
