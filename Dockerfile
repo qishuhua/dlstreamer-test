@@ -16,9 +16,7 @@ WORKDIR /src
 COPY CMakeLists.txt .
 COPY src/ src/
 COPY tests/core_test.cpp tests/core_test.cpp
-COPY web/ web/
-RUN python3 -m unittest discover -s web -p "test_server.py" && python3 -m py_compile web/server.py web/test_server.py
-RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && ctest --test-dir build --output-on-failure
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDLSTREAMER_SERVER=ON && cmake --build build -j2 && ctest --test-dir build --output-on-failure
 
 FROM intel/dlstreamer:2026.2.0-ubuntu24
 # libcurl4t64/libssl3t64/libsqlite3-0 are already present in the base image;
@@ -57,12 +55,14 @@ for name, expected in files.items():
     print(f"Downloaded and verified {name}")
 PY
 
-COPY --from=builder /src/build/face-alert /opt/app/face-alert
-RUN test -z "$(ldd /opt/app/face-alert | grep 'not found')"
+COPY --from=builder /src/build/face-worker /opt/app/face-worker
+COPY --from=builder /src/build/face-web /opt/app/face-web
+RUN test -z "$(ldd /opt/app/face-worker /opt/app/face-web | grep 'not found')"
 COPY models/*.json /opt/app/models/
 COPY web/ /opt/app/web/
 RUN mkdir -p /data && chown 10001:10001 /data && chmod 700 /data
 
 ENV HOME=/tmp
 USER 10001:10001
-ENTRYPOINT ["python3", "/opt/app/web/server.py"]
+ENV FACE_WORKER_BINARY=/opt/app/face-worker FACE_WEB_DIR=/opt/app/web FACE_DATA_DIR=/data
+ENTRYPOINT ["/opt/app/face-web"]

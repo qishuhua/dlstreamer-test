@@ -13,18 +13,17 @@ jobs:
       - name: Build C++ and run unit tests
         run: docker build --pull -t dlstreamer-face-alert:ci .
       - name: Native pipeline smoke test
-        run: docker run --rm dlstreamer-face-alert:ci --smoke-test
+        run: docker run --rm --entrypoint /opt/app/face-worker dlstreamer-face-alert:ci --smoke-test
       - name: Web management smoke test
         run: |
-          docker run -d --name face-test -e ADMIN_PASSWORD=ci-test-password -p 127.0.0.1:18080:8080 dlstreamer-face-alert:ci
+          docker run -d --name face-test -p 127.0.0.1:18080:8080 dlstreamer-face-alert:ci
           trap 'docker logs face-test; docker rm -f face-test' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS -u admin:ci-test-password http://127.0.0.1:18080/api/state > /tmp/state.json; then break; fi
+            if curl -fsS http://127.0.0.1:18080/api/state > /tmp/state.json; then break; fi
             sleep 1
           done
           python3 -c 'import json; s=json.load(open("/tmp/state.json")); assert s["people"]==[] and not s["running"] and not s["rtsp_configured"]'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/state)" = 401
-          curl -fsS -u admin:ci-test-password -H 'Content-Type: application/json' -H 'X-Requested-With: FaceAlert' -d '{"name":"CI camera","rtsp":"rtsp://127.0.0.1/test"}' http://127.0.0.1:18080/api/camera
-          curl -fsS -u admin:ci-test-password http://127.0.0.1:18080/api/state | python3 -c 'import sys,json; s=json.load(sys.stdin); assert s["rtsp_configured"] and s["camera_name"]=="CI camera"'
+          curl -fsS -H 'Content-Type: application/json' -H 'X-Requested-With: FaceAlert' -d '{"name":"CI camera","rtsp":"rtsp://127.0.0.1/test"}' http://127.0.0.1:18080/api/camera
+          curl -fsS http://127.0.0.1:18080/api/state | python3 -c 'import sys,json; s=json.load(sys.stdin); assert s["rtsp_configured"] and s["camera_name"]=="CI camera"'
       - name: Check Compose configuration
         run: docker compose config -q

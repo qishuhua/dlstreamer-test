@@ -80,16 +80,15 @@ inline Frame extract(const face::Json& j,double threshold) {
                 if(!t.is_object()) {
                     continue;
                 }
-                auto model=t.value("model_name",std::string(""));
-                auto format=t.value("format",std::string(""));
-                if(model.find("face-reidentification-retail-0095")==std::string::npos&&format!="cosine_distance") {
-                    continue;
-                }
-                if(!t.contains("data")) {
+                // DLStreamer >=2026.2 no longer emits model_name/format on classify
+                // tensors; identify the 256-dim reid embedding by its data length.
+                auto data=t.find("data");
+                bool embedding_size=data!=t.end()&&data->is_array()&&data->size()==dimension;
+                if(!embedding_size) {
                     continue;
                 }
                 try {
-                    f.embeddings.push_back(normalized(t["data"]));
+                    f.embeddings.push_back(normalized(*data));
                     break;
                 } catch(const std::exception&) {
                 }

@@ -14,8 +14,6 @@ services:
     volumes:
       - face-data:/data
     environment:
-      ADMIN_USER: ${ADMIN_USER:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       INFERENCE_DEVICE: ${INFERENCE_DEVICE:-GPU}
       RECOGNITION_DEVICE: ${RECOGNITION_DEVICE:-GPU}
       DETECTION_THRESHOLD: ${DETECTION_THRESHOLD:-0.60}
