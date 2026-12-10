@@ -1,0 +1,19 @@
+run_local.ps1
+  s_1194f69243b915::t_b3a889a6a5b346 1,4,7-8,10-41,43,45-51,54-55,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "45156d7b5cc02310cf5c0e7b66e100f44f409dc7",
+  "prompts": {},
+  "sessions": {
+    "s_1194f69243b915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4085a70-0f63-4c9c-bbd1-0898cdb470db",
+        "model": "glm-5.3-flash"
+      },
+      "human_author": "henry.qi <henry.qi@jtexpress.com>"
+    }
+  }
+}
