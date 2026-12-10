@@ -1,0 +1,19 @@
+scripts/bootstrap_windows.py
+  s_1194f69243b915::t_25921037e8fd75 65-67,69-70,72,75,80,83,85-86,88-98,112,115-116,119-128,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bbd79613b9ca21f43a9432dc3cb84a00b12ca036",
+  "prompts": {},
+  "sessions": {
+    "s_1194f69243b915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4085a70-0f63-4c9c-bbd1-0898cdb470db",
+        "model": "glm-5.3-flash"
+      },
+      "human_author": "henry.qi <henry.qi@jtexpress.com>"
+    }
+  }
+}
