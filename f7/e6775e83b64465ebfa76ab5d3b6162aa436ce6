@@ -1,0 +1,22 @@
+scripts/bootstrap_windows.py
+  s_1194f69243b915::t_e7b385b08f6ae2 151,155
+  s_1194f69243b915::t_45214f1be29160 96-98,110-111
+  s_1194f69243b915::t_6a10f9bce58475 15-17,19-21,29-42
+  s_1194f69243b915::t_926c55bf0121fc 43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f7e6775e83b64465ebfa76ab5d3b6162aa436ce6",
+  "prompts": {},
+  "sessions": {
+    "s_1194f69243b915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b4085a70-0f63-4c9c-bbd1-0898cdb470db",
+        "model": "glm-5.3-flash"
+      },
+      "human_author": "henry.qi <henry.qi@jtexpress.com>"
+    }
+  }
+}
