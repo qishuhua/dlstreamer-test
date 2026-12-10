@@ -12,15 +12,34 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DL = os.path.join(HERE, "third_party", "downloads")
 
 
-def curl(url, out, retries=3):
+def curl(url, out, retries=3, progress=True):
+    # -# 进度条；小文件用静默模式避免刷屏
+    flag = "-#" if progress else "-sS"
     for i in range(retries):
-        rc = subprocess.run(["curl.exe", "-skL", "--retry", "2",
+        if i:
+            print(f"  重试（第 {i+1} 次）...")
+        rc = subprocess.run(["curl.exe", flag, "-kL", "--retry", "2",
             "--retry-all-errors", "--connect-timeout", "20",
             url, "-o", out]).returncode
         if rc == 0 and os.path.exists(out) and os.path.getsize(out) > 0:
             return
-        print(f"  下载失败（第 {i+1} 次），重试...")
     sys.exit(f"下载失败: {url}")
+
+
+def probe_size(url):
+    """HEAD 请求返回可读的文件大小，失败返回 None。"""
+    try:
+        r = subprocess.run(["curl.exe", "-skI", "--connect-timeout", "15", url],
+            capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            if line.lower().startswith("content-length:"):
+                n = int(line.split(":", 1)[1].strip())
+                if n > 1024 * 1024:
+                    return f"{n / 1024 / 1024:.0f}MB"
+                return f"{n / 1024:.0f}KB"
+    except Exception:
+        pass
+    return None
 
 
 def extract_sfx(exe, out_dir):
@@ -74,7 +93,9 @@ os.makedirs(DL, exist_ok=True)
 # --- OpenCV（官方 SFX 自解压包）---
 opencv_exe = os.path.join(DL, "opencv-4.10.0-windows.exe")
 if not os.path.exists(opencv_exe) or os.path.getsize(opencv_exe) < 150_000_000:
-    print("下载 OpenCV 4.10.0 ...")
+    size = probe_size("https://github.com/opencv/opencv/releases/download/"
+        "4.10.0/opencv-4.10.0-windows.exe")
+    print(f"下载 OpenCV 4.10.0（{size or '大小未知'}），进度条在下方：")
     curl("https://github.com/opencv/opencv/releases/download/4.10.0/"
         "opencv-4.10.0-windows.exe", opencv_exe)
 
@@ -86,7 +107,8 @@ openvino_url_ = ""
 if need_ov:
     print("定位 OpenVINO Windows 包...")
     openvino_url_ = openvino_url()
-    print("下载 OpenVINO ...")
+    size = probe_size(openvino_url_)
+    print(f"下载 OpenVINO（{size or '大小未知'}），进度条在下方：")
     curl(openvino_url_, openvino_zip)
 
 # --- 解压 ---
@@ -126,10 +148,11 @@ for name, expected in models.items():
     if os.path.exists(target) and sha384(target) == expected:
         continue
     print("下载模型:", name)
-    curl(f"{base}/{name.rsplit('.', 1)[0]}/FP16/{name}", target)
+    curl(f"{base}/{name.rsplit('.', 1)[0]}/FP16/{name}", target, progress=False)
     actual = sha384(target)
     if actual != expected:
         sys.exit(f"模型校验失败: {name}")
+    print("  校验通过")
 
 print("\n依赖就绪。接下来:")
 print("  powershell -ExecutionPolicy Bypass -File run_local.ps1")
