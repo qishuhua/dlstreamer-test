@@ -62,30 +62,40 @@ def sha384(path):
     return h.hexdigest()
 
 
-def openvino_url():
-    # 从官方桶清单定位当前稳定版 Windows 包
+def openvino_candidates():
+    # 从官方桶清单定位 Windows 包。清单路径带桶根名（/production），
+    # 实际下载地址不含它。稳定版优先，其余兜底。
     tmp = os.path.join(DL, "filetree.json")
-    curl("https://storage.openvinotoolkit.org/filetree.json", tmp)
+    curl("https://storage.openvinotoolkit.org/filetree.json", tmp,
+        progress=False)
     tree = json.load(open(tmp, encoding="utf-8"))
-    urls = []
+    paths = []
 
     def walk(node, path):
+        p = path + "/" + node["name"]
         if node["type"] == "file":
             name = node["name"]
-            p = path + "/" + name
             if (name.startswith("openvino_toolkit_windows_")
                     and not name.endswith(".sha256")):
-                urls.append("https://storage.openvinotoolkit.org"
-                    "/repositories" + p)
+                paths.append(p)
         else:
             for c in node.get("children", []):
-                walk(c, path)
+                walk(c, p)
     walk(tree, "")
-    stable = [u for u in urls if "_2026.2.0." in u and ".dev" not in u]
-    pool = sorted(stable or urls)
+    stable = [p for p in paths if "_2026.2.0." in p and ".dev" not in p]
+    pool = sorted(stable) + sorted(p for p in paths if p not in stable)
     if not pool:
-        sys.exit("未找到 OpenVINO Windows 包")
-    return pool[-1]
+        sys.exit("桶清单中未找到 OpenVINO Windows 包")
+    return ["https://storage.openvinotoolkit.org"
+        + p.replace("/production/", "/", 1) for p in pool]
+
+
+def valid_zip(path):
+    try:
+        with zipfile.ZipFile(path):
+            return True
+    except zipfile.BadZipFile:
+        return False
 
 
 os.makedirs(DL, exist_ok=True)
@@ -99,17 +109,23 @@ if not os.path.exists(opencv_exe) or os.path.getsize(opencv_exe) < 150_000_000:
     curl("https://github.com/opencv/opencv/releases/download/4.10.0/"
         "opencv-4.10.0-windows.exe", opencv_exe)
 
-# --- OpenVINO（官方桶，按清单定位）---
+# --- OpenVINO（官方桶，按清单定位；逐个候选尝试直到得到有效 zip）---
 openvino_zip = os.path.join(DL, "openvino_win.zip")
 need_ov = not os.path.exists(openvino_zip) or \
-    os.path.getsize(openvino_zip) < 150_000_000
-openvino_url_ = ""
+    os.path.getsize(openvino_zip) < 150_000_000 or \
+    not valid_zip(openvino_zip)
 if need_ov:
     print("定位 OpenVINO Windows 包...")
-    openvino_url_ = openvino_url()
-    size = probe_size(openvino_url_)
-    print(f"下载 OpenVINO（{size or '大小未知'}），进度条在下方：")
-    curl(openvino_url_, openvino_zip)
+    for candidate in openvino_candidates():
+        size = probe_size(candidate)
+        print(f"下载 OpenVINO（{size or '大小未知'}），进度条在下方：")
+        curl(candidate, openvino_zip)
+        if os.path.getsize(openvino_zip) >= 150_000_000 \
+                and valid_zip(openvino_zip):
+            break
+        print(f"  无效（{os.path.getsize(openvino_zip)} 字节），尝试下一候选")
+    else:
+        sys.exit("所有候选地址均未得到有效包")
 
 # --- 解压 ---
 if not os.path.exists(os.path.join(HERE, "third_party", "opencv", "opencv",
@@ -121,7 +137,7 @@ ov_cmake = []
 for root, dirs, files in os.walk(ov_root):
     if os.path.basename(root) == "cmake" and "OpenVINOConfig.cmake" in files:
         ov_cmake.append(root)
-if not ov_cmake and need_ov:
+if not ov_cmake:
     extract_zip(openvino_zip, ov_root)
 
 # --- 模型文件（sha384 校验）---
