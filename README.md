@@ -3,7 +3,7 @@
 C++17 视频推理人员识别告警服务，提供轻量 Web 管理页面。**双形态部署**：
 
 - **服务器（推荐）**：Docker + Intel DL Streamer（Linux）——容器化全硬件链路：VAAPI 硬解、OpenVINO GPU 推理、`gvadetect/gvatrack/gvaclassify/gvawatermark` 现成插件
-- **本机 Windows（开发/验证）**：原生 C++17 直接 CMake 构建——OpenCV（RTSP 拉流+画框+JPEG）+ OpenVINO Windows 运行时（CPU/核显推理），无需 WSL2 与容器
+- **本机 Windows**：原生 C++17 直接 CMake 构建——OpenCV（RTSP 拉流+画框+JPEG）+ OpenVINO Windows 运行时（CPU/核显推理），无需 WSL2 与容器；可打包成每用户安装版，后台运行 + 浏览器管理
 
 ## 架构
 - 一个 C++ 服务进程：管理 Web（人员登记/编辑、摄像机配置、飞书配置、监控计划）+ 推理线程（RTSP 拉流、解码、人脸检测、追踪、特征提取、身份匹配），内置 MJPEG 图片流直播（`/stream.mjpg`，约 30fps）。
@@ -17,7 +17,7 @@ C++17 视频推理人员识别告警服务，提供轻量 Web 管理页面。**�
 powershell -ExecutionPolicy Bypass -File run_local.ps1
 ```
 
-首次运行会自动完成：下载 OpenCV / OpenVINO / 模型文件（约 420MB，sha384 校验）→ 解压到 `third_party/` → CMake 构建 `build-win/Release/face-alert.exe`（默认 Iris Xe 核显推理，GPU 初始化失败自动回退 CPU）→ 启动管理服务 http://127.0.0.1:8080 。日常启动加 `-NoBuild` 跳过构建直接运行。
+首次运行会自动完成：下载 OpenCV / OpenVINO / 模型文件（约 420MB，sha384 校验）→ 解压到 `third_party/` → CMake 构建 `build-win/Release/face-alert.exe`（默认 Iris Xe 核显推理，GPU 初始化失败自动回退 CPU）→ 启动管理服务 http://127.0.0.1:48080 。日常启动加 `-NoBuild` 跳过构建直接运行。开发模式显式设置 FACE_DATA_DIR/FACE_WEB_DIR（run_local.ps1 已内置）；Release 产物为无窗口 GUI 子系统，从终端启动会自动附加到当前控制台显示日志，`--console` 参数强制新开控制台。
 
 手动执行：
 
@@ -25,9 +25,27 @@ powershell -ExecutionPolicy Bypass -File run_local.ps1
 python scripts\bootstrap_windows.py        # 仅引导依赖
 cmake -S . -B build-win -G "Visual Studio 17 2022" -A x64
 cmake --build build-win --config Release --target face-alert
-$env:FACE_DATA_DIR="$PWD\data"; $env:INFERENCE_DEVICE="GPU"; $env:WEB_PORT="8080"
+$env:FACE_DATA_DIR="$PWD\data"; $env:INFERENCE_DEVICE="GPU"
 .\build-win\Release\face-alert.exe
 ```
+
+构建与打包分两步：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1     # 构建（-Test 附带单元测试）
+powershell -ExecutionPolicy Bypass -File scripts\package_windows.ps1   # 组装 staging 并编译安装包（-SkipBuild 跳过构建）
+```
+
+产物为 `dist\FaceAlertSetup-1.0.0-x64.exe`（Inno Setup 编译，需先 `winget install JRSoftware.InnoSetup`）。
+
+## Windows 安装包
+- **每用户安装**：装到 `%LOCALAPPDATA%\Programs\FaceAlert`，不需要管理员权限；exe、OpenCV/OpenVINO 运行库、web 页面、models 全部随包安装。
+- **后台运行**：安装完成立即启动，之后登录自启（启动文件夹快捷方式；不写 HKCU Run，避免被终端安全软件的自启动防护拦截）。无窗口进程，日志在 `%LOCALAPPDATA%\FaceAlert\service.log`。
+- **数据在用户目录**：`%LOCALAPPDATA%\FaceAlert`（settings.db / gallery.db / 预览图）。`FACE_DATA_DIR`、`WEB_HOST`、`WEB_PORT` 环境变量仍可覆盖默认值。
+- **本机管理页**：默认绑定 `127.0.0.1:48080`，仅本机可访问；需要局域网管理时设 `WEB_HOST=0.0.0.0`。静态 CRT 链接，目标机器无需安装 VC++ 运行库。
+- **桌面/开始菜单图标**：点击打开浏览器管理页面 `http://localhost:48080/`，使用内置应用图标。
+- **卸载**：系统"应用"列表或安装目录 `unins000.exe`；卸载先结束后台进程再删文件，交互式卸载会询问是否同时删除用户数据（默认保留），`/VERYSILENT` 静默卸载一律保留数据。
+- 已知限制：进程崩溃后不自愈（下次登录才恢复）；Windows 登录前不运行。7×24 无人值守场景请使用服务器 Docker 形态。未签名安装包从互联网下载首次运行可能触发 SmartScreen（点"更多信息→仍要运行"即可）；内网共享分发通常不会出现。
 
 ## Docker 部署
 ```bash

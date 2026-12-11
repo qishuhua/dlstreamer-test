@@ -32,9 +32,23 @@ bool enroll_frame(app::Infer& infer, identity::Database& db,
     return true;
 }
 
+// Installed background service: per-user writable directory. Development
+// runs set FACE_DATA_DIR explicitly (run_local.ps1).
+std::string default_data_dir() {
+#ifdef _WIN32
+    auto base = platform::env("LOCALAPPDATA", "");
+    if (!base.empty()) {
+        return base + "\\FaceAlert";
+    }
+    return "data";
+#else
+    return "data";
+#endif
+}
+
 int run_cli(const std::vector<std::string>& args) {
     const std::string& command = args.at(1);
-    std::string data_dir = platform::env("FACE_DATA_DIR", "data");
+    std::string data_dir = platform::env("FACE_DATA_DIR", default_data_dir());
     auto cfg = worker::Config::load(data_dir);
     identity::Database db(cfg.gallery);
 
@@ -68,20 +82,25 @@ int run_cli(const std::vector<std::string>& args) {
 }
 
 int run_service() {
-    std::string data_dir = platform::env("FACE_DATA_DIR", "data");
+    std::string data_dir = platform::env("FACE_DATA_DIR", default_data_dir());
     if (!data_dir.empty() && data_dir.back() != '/' && data_dir.back() != '\\') {
         data_dir += '/';
     }
     platform::make_dir(data_dir);
+
+    if (!platform::has_console()) {
+        // Windowless background start: diagnostics go to the data directory.
+        platform::redirect_stdio_to_file(data_dir + "service.log");
+    }
 
     worker::JpegFeed feed;
     worker::Controller worker_ctl(data_dir, feed);
 
     web::Options opt;
     opt.data_dir = data_dir;
-    opt.web_dir = platform::env("FACE_WEB_DIR", "web");
-    opt.host = platform::env("WEB_HOST", "0.0.0.0");
-    opt.port = std::stoi(platform::env("WEB_PORT", "8080"));
+    opt.web_dir = platform::env("FACE_WEB_DIR", platform::locate("web"));
+    opt.host = platform::env("WEB_HOST", "127.0.0.1");
+    opt.port = std::stoi(platform::env("WEB_PORT", "48080"));
     opt.wait_jpeg = [&feed](uint64_t last,
         std::vector<unsigned char>& out, unsigned timeout_ms) {
         return feed.wait_newer(last, out, timeout_ms);
@@ -111,9 +130,12 @@ int run_service() {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    platform::setup_console();
-    auto args = platform::args_utf8(argc, argv);
+// Shared entry: `--console` forces a debug console for the service mode
+// (consumed before the CLI dispatch).
+int face_alert_main(std::vector<std::string> args) {
+    if (args.size() > 1 && args.at(1) == "--console") {
+        args.erase(args.begin() + 1);
+    }
     try {
         if (args.size() > 1) {
             return run_cli(args);
@@ -124,3 +146,35 @@ int main(int argc, char** argv) {
         return 2;
     }
 }
+
+#ifdef _WIN32
+
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    // Release builds link with /SUBSYSTEM:WINDOWS (windowless background).
+    platform::setup_console();
+    auto args = platform::args_utf8(0, nullptr);
+    if (platform::attach_parent_console()) {
+        // Launched from a terminal: reuse its console, logs stay visible.
+        return face_alert_main(std::move(args));
+    }
+    if (args.size() > 1) {
+        // CLI flags or --console with no parent console: show a window.
+        platform::alloc_console();
+    }
+    return face_alert_main(std::move(args));
+}
+
+int main(int argc, char** argv) {
+    // Debug builds link with /SUBSYSTEM:CONSOLE and keep their window.
+    platform::setup_console();
+    return face_alert_main(platform::args_utf8(argc, argv));
+}
+
+#else
+
+int main(int argc, char** argv) {
+    platform::setup_console();
+    return face_alert_main(platform::args_utf8(argc, argv));
+}
+
+#endif

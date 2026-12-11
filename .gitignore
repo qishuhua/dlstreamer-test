@@ -4,6 +4,7 @@
 __pycache__/
 build-win/
 build/
+dist/
 cmake-build-*/
 compose.local.yaml
 data/

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <chrono>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 
@@ -121,7 +122,46 @@ inline void setup_console() {
     SetConsoleOutputCP(CP_UTF8);
 }
 
+// True when the process has a console attached (inherited, attached or
+// freshly allocated). Windowless background starts have none.
+inline bool has_console() {
+    return GetConsoleWindow() != nullptr;
+}
+
+// Release builds link with /SUBSYSTEM:WINDOWS; attach to the console of the
+// launching terminal (cmd / PowerShell) so output still shows up. Fails
+// when there is no parent console (autostart, shortcuts).
+inline bool attach_parent_console() {
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
+        return false;
+    }
+    FILE* out = nullptr;
+    FILE* err = nullptr;
+    FILE* in = nullptr;
+    freopen_s(&out, "CONOUT$", "w", stdout);
+    freopen_s(&err, "CONOUT$", "w", stderr);
+    freopen_s(&in, "CONIN$", "r", stdin);
+    return true;
+}
+
+// Allocate a fresh console window: double-clicked CLI runs and the
+// --console debug flag.
+inline bool alloc_console() {
+    if (!AllocConsole()) {
+        return false;
+    }
+    FILE* out = nullptr;
+    FILE* err = nullptr;
+    FILE* in = nullptr;
+    freopen_s(&out, "CONOUT$", "w", stdout);
+    freopen_s(&err, "CONOUT$", "w", stderr);
+    freopen_s(&in, "CONIN$", "r", stdin);
+    return true;
+}
+
 #else
+
+#include <unistd.h>
 
 inline std::string env(const char* name, const std::string& fallback = "") {
     const char* v = std::getenv(name);
@@ -152,7 +192,78 @@ inline void remove_file(const std::string& path) {
 inline void setup_console() {
 }
 
+inline bool has_console() {
+    return true;
+}
+
 #endif
+
+// True when `path` exists (file or directory).
+inline bool path_exists(const std::string& path) {
+#ifdef _WIN32
+    DWORD attr = GetFileAttributesW(to_wide(path).c_str());
+    return attr != INVALID_FILE_ATTRIBUTES;
+#else
+    struct stat st;
+    return ::stat(path.c_str(), &st) == 0;
+#endif
+}
+
+// Directory of the running executable (UTF-8, no trailing separator);
+// empty when unavailable (non-Linux).
+inline std::string exe_dir() {
+#ifdef _WIN32
+    wchar_t wide[32768];
+    DWORD n = GetModuleFileNameW(nullptr, wide, 32768);
+    if (n == 0 || n >= 32768) {
+        return {};
+    }
+    int m = WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n),
+        nullptr, 0, nullptr, nullptr);
+    if (m <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<size_t>(m), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide, static_cast<int>(n), utf8.data(), m,
+        nullptr, nullptr);
+    auto back = utf8.rfind('\\');
+    auto fwd = utf8.rfind('/');
+    auto cut = back;
+    if (fwd != std::string::npos && (cut == std::string::npos || fwd > cut)) {
+        cut = fwd;
+    }
+    return cut == std::string::npos ? std::string() : utf8.substr(0, cut);
+#else
+    char buf[4096];
+    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0) {
+        return {};
+    }
+    buf[n] = '\0';
+    std::string utf8(buf);
+    auto cut = utf8.rfind('/');
+    return cut == std::string::npos ? std::string() : utf8.substr(0, cut);
+#endif
+}
+
+// Resolve a relative resource path for the installed layout: background
+// starts run with an arbitrary working directory (e.g. System32), so a
+// missing path is retried against the executable's own directory. Existing
+// and absolute paths pass through untouched.
+inline std::string locate(const std::string& path) {
+    if (path.empty() || path_exists(path)) {
+        return path;
+    }
+    std::string base = exe_dir();
+    if (base.empty()) {
+        return path;
+    }
+    std::string beside = base + "/" + path;
+    if (path_exists(beside)) {
+        return beside;
+    }
+    return path;
+}
 
 inline std::string read_file(const std::string& path) {
     std::ifstream in = ifstream_u8(path);
@@ -188,6 +299,20 @@ inline void write_file_atomic(const std::string& path, const std::string& data) 
     if (!rename_file(tmp, path)) {
         remove_file(tmp);
     }
+}
+
+// Windowless background mode: route the C++ streams to a log file. Uses
+// rdbuf redirection rather than freopen: a GUI-subsystem process without a
+// console has inert CRT file handles and writing to a reopened stream
+// fast-fails inside the CRT. std::cerr (unit-buffered) and std::endl
+// flush through, so the log survives a hard process kill.
+inline void redirect_stdio_to_file(const std::string& path) {
+    static std::ofstream log = ofstream_u8(path, std::ios::app);
+    if (!log) {
+        return;
+    }
+    std::cout.rdbuf(log.rdbuf());
+    std::cerr.rdbuf(log.rdbuf());
 }
 
 } // namespace platform

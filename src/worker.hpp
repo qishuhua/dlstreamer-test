@@ -93,9 +93,9 @@ struct Config {
         c.name = pick("camera_name", "CAMERA_NAME", "camera");
         c.infer.device = platform::env("INFERENCE_DEVICE", "GPU");
         c.infer.detect_model = platform::env("FACE_MODEL_PATH",
-            "models/face-detection-retail-0004.xml");
+            platform::locate("models/face-detection-retail-0004.xml"));
         c.infer.reid_model = platform::env("FACE_REID_MODEL_PATH",
-            "models/face-reidentification-retail-0095.xml");
+            platform::locate("models/face-reidentification-retail-0095.xml"));
         c.infer.threshold = num("detection_threshold", "DETECTION_THRESHOLD",
             "0.60", 0, 1);
         c.absence = num("rearm_absence", "REARM_ABSENCE_SECONDS", "3", 0, 3600);

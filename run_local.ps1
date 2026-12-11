@@ -2,7 +2,7 @@
 # 用法:
 #   powershell -ExecutionPolicy Bypass -File run_local.ps1           # 首次：引导依赖 + 构建 + 启动
 #   powershell -ExecutionPolicy Bypass -File run_local.ps1 -NoBuild  # 日常：直接启动（秒开）
-# 服务地址: http://127.0.0.1:8080
+# 服务地址: http://127.0.0.1:48080
 param([switch]$NoBuild)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot

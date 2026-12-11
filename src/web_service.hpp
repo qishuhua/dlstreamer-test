@@ -13,7 +13,7 @@ struct WorkerControl {
 };
 struct Options {
     std::string data_dir="data";        // settings.db / gallery.db / preview.jpg
-    std::string web_dir="web";          // static assets (embedded on Windows)
+    std::string web_dir="web";          // static assets; exe-relative when installed
     std::string host="0.0.0.0";
     int port=8080;
     std::string worker_binary;          // Linux: path to face-worker (spawn control)

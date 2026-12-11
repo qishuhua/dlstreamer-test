@@ -5,6 +5,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(DLSTREAMER_SERVER "Build the DL Streamer container variant (Linux)" OFF)
 
+if(MSVC)
+    # Static CRT (/MT): the packaged app runs without the VC++ redist.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 if(DLSTREAMER_SERVER)
     # Server variant for the DL Streamer container: the web service supervises
     # a GStreamer pipeline worker as a child process.
@@ -33,6 +38,9 @@ else()
     # Portable native app: OpenCV (capture/annotate/JPEG) + OpenVINO
     # (inference) + bundled sqlite; works on Windows / Linux / macOS.
     if(WIN32)
+        # Debug builds reuse the Release OpenCV/OpenVINO import libs (the
+        # prebuilt archives ship only Release DLLs for deployment).
+        set(CMAKE_MAP_IMPORTED_CONFIG_DEBUG Release)
         set(OPENCV_DIR "" CACHE PATH "OpenCV Windows prebuilt root")
         set(OPENVINO_DIR "" CACHE PATH "OpenVINO Windows archive runtime/cmake")
         if(NOT OPENCV_DIR AND DEFINED ENV{OPENCV_DIR})
@@ -69,7 +77,8 @@ else()
 
     if(WIN32)
         add_executable(face-alert src/main.cpp src/web_service.cpp
-            src/notifier.cpp src/notifier_win.cpp third_party/sqlite/sqlite3.c)
+            src/notifier.cpp src/notifier_win.cpp third_party/sqlite/sqlite3.c
+            assets/face-alert.rc)
         target_include_directories(face-alert PRIVATE src third_party
             third_party/sqlite third_party/httplib ${OpenCV_INCLUDE_DIRS})
         target_link_libraries(face-alert PRIVATE ${OpenCV_LIBS}
@@ -78,8 +87,12 @@ else()
         target_compile_definitions(face-alert PRIVATE NOMINMAX
             WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
         if(MSVC)
-            target_compile_options(face-alert PRIVATE /utf-8 /W3 /O2)
+            target_compile_options(face-alert PRIVATE /utf-8 /W3
+                $<$<NOT:$<CONFIG:Debug>>:/O2>)
         endif()
+        # Release: windowless background process (WinMain); Debug: console.
+        set_target_properties(face-alert PROPERTIES
+            WIN32_EXECUTABLE $<CONFIG:Release>)
         set(OpenCV_WORLD_DLL
             "${OpenCV_DIR}/x64/vc16/bin/opencv_world${OpenCV_VERSION_MAJOR}${OpenCV_VERSION_MINOR}${OpenCV_VERSION_PATCH}.dll")
         file(GLOB OpenCV_FFMPEG_DLLS
