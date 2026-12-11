@@ -1,0 +1,54 @@
+src/web_service.hpp
+  s_045a0df0b7aa04::t_30b9123a176c0c 16
+src/worker.hpp
+  s_045a0df0b7aa04::t_fde286a47baba8 96,98
+CMakeLists.txt
+  s_045a0df0b7aa04::t_f59a556ddcd4ec 8-12
+  s_045a0df0b7aa04::t_8d3234ef4bdebf 41-43
+  s_045a0df0b7aa04::t_6b2b63cdd13853 80-81,93-95
+  s_045a0df0b7aa04::t_9f8e9214d54406 90-91
+启动服务.cmd
+  s_045a0df0b7aa04::t_aaa9ad83bc6029 6
+src/main.cpp
+  s_045a0df0b7aa04::t_7cc812e8a23623 85,91-95,101-103
+  s_045a0df0b7aa04::t_b9c73b1d7ab9c7 133-138,149-158,160-177,179-180
+  s_045a0df0b7aa04::t_dc4ee6f8930991 35-48,51,159,178
+README.md
+  s_045a0df0b7aa04::t_42329422b6c0e9 20,28,32-48
+  s_045a0df0b7aa04::t_d6a671f5ba0c6d 6,49
+.gitignore
+  s_045a0df0b7aa04::t_1643836fa642d4 7
+src/platform.hpp
+  s_045a0df0b7aa04::t_401d43cedf9b5e 12
+  s_045a0df0b7aa04::t_1471f988d1ff65 195-198,200-245,247-266
+  s_045a0df0b7aa04::t_ea92c2fe394eba 125-161,164-165,199
+  s_045a0df0b7aa04::t_28012d2134f64c 304-317
+assets/face-alert.rc
+  s_045a0df0b7aa04::t_1403bfd9a75808 1-2
+installer/face-alert.iss
+  s_045a0df0b7aa04::t_30a530d6f3b2df 1-70
+run_local.ps1
+  s_045a0df0b7aa04::t_61a224c69db150 5
+scripts/build_windows.ps1
+  s_045a0df0b7aa04::t_640a7a393b0095 1-30
+scripts/make_icon.ps1
+  s_045a0df0b7aa04::t_e86a1747339a42 1-132
+scripts/package_windows.ps1
+  s_045a0df0b7aa04::t_18201c9b451d5a 1-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "208e0297e9492ea181265321ea7dde057e5a1f42",
+  "prompts": {},
+  "sessions": {
+    "s_045a0df0b7aa04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "55d7413d-717f-4b5b-95a3-5b4905a3ab90",
+        "model": "glm-5.3"
+      },
+      "human_author": "henry.qi <heny.qi@jtexpress.com>"
+    }
+  }
+}
