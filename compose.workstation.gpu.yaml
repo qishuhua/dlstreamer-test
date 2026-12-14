@@ -1,0 +1,8 @@
+services:
+  workstation-service:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:?set RENDER_GID from /dev/dri/renderD128}"
+    environment:
+      WORKSTATION_DEVICE: GPU

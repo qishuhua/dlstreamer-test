@@ -1,0 +1,22 @@
+services:
+  workstation-service:
+    build:
+      context: .
+      dockerfile: workstation/Dockerfile
+    image: dlstreamer-workstation:local
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    ports:
+      - "127.0.0.1:${WORKSTATION_WEB_PORT:-48081}:8080"
+    environment:
+      WORKSTATION_DEMO: ${WORKSTATION_DEMO:-0}
+      WORKSTATION_CAMERA_ID: ${WORKSTATION_CAMERA_ID:-camera-01}
+      WORKSTATION_DEVICE: ${WORKSTATION_DEVICE:-CPU}
+      WORKSTATION_MODEL: ${WORKSTATION_MODEL:-/models/yolo11n.xml}
+      WORKSTATION_MODEL_PROC: ${WORKSTATION_MODEL_PROC:-}
+    volumes:
+      - workstation-data:/data
+      - ${WORKSTATION_MODELS_DIR:-./workstation-models}:/models:ro
+volumes:
+  workstation-data:

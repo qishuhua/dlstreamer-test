@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工位监测</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main>
+<header><div><span class="eyebrow">DL STREAMER · LOCAL</span><h1>工位监测</h1><p>匿名轨迹仅用于当前画面。疑似手机事件需要人工确认。</p></div><span id="camera-state" class="tag" role="status">连接中</span></header>
+<nav aria-label="栏目">
+<button type="button" data-page="monitor" aria-pressed="true">实时工位</button>
+<button type="button" data-page="settings" aria-pressed="false">工位设置</button>
+<button type="button" data-page="history" aria-pressed="false">事件记录</button>
+</nav>
+<p id="notice" role="status"></p>
+<section id="monitor">
+ <div class="panel"><div id="picture" class="picture"><img id="preview" alt="摄像头预览" hidden><div id="placeholder">等待摄像头画面</div>
+ <svg id="overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+ <div id="editor" hidden>
+ <p>在画面上依次点击多边形顶点。若有遮挡，工位多边形应尽量不重叠。配置保存在本机。</p>
+ <div class="buttons"><label>工位编号 <input id="seat-id" placeholder="例如 A01" maxlength="48"></label>
+ <button id="undo" type="button">撤销一点</button><button id="clear-draw" type="button">清空绘制</button>
+ <button id="add-seat" type="button">添加工位</button></div><div id="seat-editor"></div>
+ </div>
+ </div>
+ <div id="seat-status" class="seats"></div>
+</section>
+<section id="settings" hidden>
+ <div class="panel">
+ <h2>摄像头与阈值</h2><p id="camera-info"></p>
+ <div class="settings">
+ <label>新 RTSP 地址<input id="rtsp" type="password" autocomplete="new-password" placeholder="留空保留现有地址"></label>
+ <label class="option"><input id="disable-camera" type="checkbox">清空地址并停用摄像头</label>
+ <label>离岗确认（秒）<input id="leave" type="number" min=".5" max="600" step=".1"></label>
+ <label>返回确认（秒）<input id="return" type="number" min=".5" max="600" step=".1"></label>
+ <label>疑似手机行为确认（秒）<input id="phone" type="number" min=".5" max="600" step=".1"></label>
+ <label class="option"><input id="torso" type="checkbox">仅拍到上半身时，使用躯干中心关联</label>
+ </div>
+ <p>工位绘制区位于本页下方。保存后重新确认工位状态。</p><button id="save" class="primary" type="button">保存配置</button>
+ </div>
+ <div id="settings-picture"></div>
+</section>
+<section id="history" class="panel" hidden>
+ <div class="bar"><h2>事件记录</h2><button id="refresh" type="button">刷新</button></div>
+ <p>最多查看最近 200 条。离线或观测中断不会被算成离岗；证据不足的手机事件仅供人工复核。</p>
+ <div id="events"></div>
+</section>
+</main></body></html>
