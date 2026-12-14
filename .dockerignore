@@ -9,3 +9,6 @@ data
 *.db
 *.db-*
 __pycache__
+
+workstation-models
+workstation-data

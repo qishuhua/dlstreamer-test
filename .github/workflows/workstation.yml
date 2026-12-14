@@ -1,0 +1,29 @@
+name: Workstation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/workstation/**'
+      - 'web/workstation/**'
+      - 'workstation/**'
+      - 'compose.workstation*.yaml'
+      - 'third_party/bytetrack/**'
+      - 'tests/workstation*test.cpp'
+      - 'scripts/workstation_smoke.py'
+      - '.github/workflows/workstation.yml'
+jobs:
+  workstation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dedicated image and run C++ unit tests
+        run: docker build -f workstation/Dockerfile -t dlstreamer-workstation:ci .
+      - name: Validate local deployment
+        run: docker compose -f compose.workstation.yaml config -q
+      - name: Exercise the HTTP service and demo workflow
+        run: |
+          docker run -d --name workstation-ci -e WORKSTATION_DEMO=1 -p 127.0.0.1:18081:8080 dlstreamer-workstation:ci
+          trap 'docker logs workstation-ci; docker rm -f workstation-ci' EXIT
+          python3 scripts/workstation_smoke.py

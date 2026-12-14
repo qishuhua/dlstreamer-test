@@ -97,3 +97,7 @@ docker compose up -d
 docker compose logs -f face-alert
 ```
 CI 会执行 C++ 单元测试、Python Web 管理层测试、容器内合成视频 Pipeline smoke test 和 Web API smoke test。这些测试不代表真实摄像机拉流、实际身份识别精度或硬件性能已经实测。
+
+## 匿名工位监测
+
+新的独立 P1/P2 服务支持匿名轨迹、工位 ROI、离岗/返回和疑似手机事件。Windows 本地可先通过 Docker Desktop 跑 CPU 演示。见[工位监测本地部署](workstation/README.md)。
