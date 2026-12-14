@@ -20,7 +20,10 @@ while True:
     try:
         assert read("/health")["ok"]
         break
-    except (URLError, TimeoutError):
+    except HTTPError:
+        raise  # An HTTP response is not a transient transport failure.
+    except (URLError, TimeoutError, ConnectionError):
+        # Docker can publish the port before the service starts accepting connections.
         if time.monotonic() >= deadline:
             raise
         time.sleep(.4)
